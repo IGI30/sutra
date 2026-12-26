@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { REFRESH_MS } from "../../constants/api";
+import { ApiError } from "../../services/api";
 import { useNamespace } from "../namespace/namespaceStore";
 import { workflowsApi, type EventsQuery, type NamespacePendingQuery, type WorkflowFilters } from "./api";
-import { isOpen } from "./status";
+import { isOpen, runListRefresh } from "./status";
 import { searchQuery } from "./search";
 import type { RunFilter, SearchOrder } from "../../types/sutra.types";
 import type { SignalRequest, SignalWithStartRequest, StartWorkflowRequest } from "../../types/sutra.types";
@@ -66,23 +68,42 @@ export function useStep(wid: string, runId: string, seq: number, live: boolean) 
   });
 }
 
-export function useRunsOfWorkflow(wid: string, enabled = true) {
+/** Retention removed the run: its lists do not come back, so there is nothing to refresh. */
+const isGone = (error: Error | null) => error instanceof ApiError && error.status === 404;
+
+/** Reads a list once more when the run closes: what the run started just before that is not in the last refresh. */
+function useRefreshOnClose(queryKey: QueryKey, live: boolean) {
+  const qc = useQueryClient();
+  const wasLive = useRef(live);
+  useEffect(() => {
+    if (wasLive.current && !live) void qc.invalidateQueries({ queryKey });
+    wasLive.current = live;
+    // The key is a new array on every render; only the change of `live` matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
+}
+
+export function useRunsOfWorkflow(wid: string, live: boolean, enabled = true) {
   const ns = useNamespace();
+  useRefreshOnClose(workflowKeys.runs(ns, wid), live);
   return useQuery({
     queryKey: workflowKeys.runs(ns, wid),
     queryFn: () => workflowsApi.runs(ns, wid),
     select: (d) => d.runs ?? [],
     enabled: enabled && !!ns && !!wid,
+    refetchInterval: (q) => !isGone(q.state.error) && runListRefresh(live, q.state.data?.runs, REFRESH_MS.openRun),
   });
 }
 
-export function useChildren(wid: string, runId: string | undefined, enabled = true) {
+export function useChildren(wid: string, runId: string | undefined, live: boolean, enabled = true) {
   const ns = useNamespace();
+  useRefreshOnClose(workflowKeys.children(ns, wid, runId), live);
   return useQuery({
     queryKey: workflowKeys.children(ns, wid, runId),
     queryFn: () => workflowsApi.children(ns, wid, runId),
     select: (d) => d.runs ?? [],
     enabled: enabled && !!ns && !!wid,
+    refetchInterval: (q) => !isGone(q.state.error) && runListRefresh(live, q.state.data?.runs, REFRESH_MS.openRun),
   });
 }
 
