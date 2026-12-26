@@ -1039,10 +1039,11 @@ Errors: `404 NOT_FOUND` if the backfill does not exist.
 
 Query:
 - `run_id`: the run to export. Empty = the newest run of this workflow ID (live runs first, then archived).
+- `inputs`: set `inputs=false` to omit step inputs (omitted or any other value includes resolved step inputs by default).
 
 Any key for the namespace can call it. It works for archived runs too.
 
-Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps (outputs and errors resolved), and its signals. Step inputs, heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
+Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps (inputs, outputs and errors resolved unless `inputs=false` is passed), and its signals. Heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
 
 Errors: `404 NOT_FOUND` if the workflow or run is unknown.
 
