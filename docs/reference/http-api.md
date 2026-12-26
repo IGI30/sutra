@@ -699,7 +699,7 @@ Errors: `400 BAD_REQUEST` for a bad cron or interval, an unknown timezone, both 
 | `"burst": 5` | Set the burst |
 | `"paused": true` | Pause activity starts on the queue |
 
-Fields you leave out keep their values. Any other field name gets `400`. The same ranges apply as for `PUT`, and the reply shows the stored values.
+Fields you leave out keep their values. Any other field name gets `400`. The same ranges apply as for `PUT`, and the reply shows the stored values. Requests for the same queue at the same moment run one after the other, so none of them undoes another.
 
 ```bash
 curl -s -X PATCH http://localhost:7233/api/v1/namespaces/billing/queues/sync \

@@ -1,7 +1,9 @@
 package api
 
 import (
+	"encoding/json"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -36,6 +38,45 @@ func TestValidateQueueLimits(t *testing.T) {
 			}
 			if tt.field != "" && !strings.HasPrefix(msg, tt.field+" ") {
 				t.Fatalf("message %q does not name %s", msg, tt.field)
+			}
+		})
+	}
+}
+
+func TestApplyQueuePatch(t *testing.T) {
+	const stored = `{"name":"q","max_running":3,"max_rate":2.5,"burst":4,"paused":false}`
+	tests := []struct {
+		name, patch, want string // want is the result, or part of the refusal
+	}{
+		{"nothing sent", `{}`, stored},
+		{"one field", `{"paused":true}`, `{"name":"q","max_running":3,"max_rate":2.5,"burst":4,"paused":true}`},
+		{"every field", `{"paused":true,"max_rate":5,"max_running":0,"burst":9}`, `{"name":"q","max_running":0,"max_rate":5,"burst":9,"paused":true}`},
+		{"null clears a limit", `{"max_rate":null,"max_running":null}`, `{"name":"q","max_running":null,"max_rate":null,"burst":4,"paused":false}`},
+		{"unknown field", `{"max_runing":1}`, "unknown field max_runing"},
+		{"wrong type", `{"max_running":"3"}`, "max_running: "},
+		{"out of range", `{"max_rate":0}`, "max_rate must "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var q, want api.QueueSettings
+			var patch map[string]json.RawMessage
+			for _, in := range []struct {
+				text string
+				into any
+			}{{stored, &q}, {tt.patch, &patch}} {
+				if err := json.Unmarshal([]byte(in.text), in.into); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := applyQueuePatch(&q, patch)
+			if json.Unmarshal([]byte(tt.want), &want) != nil {
+				if err == nil || !strings.Contains(err.Error(), tt.want) {
+					t.Fatalf("got error %v, want %q", err, tt.want)
+				}
+				return
+			}
+			if err != nil || !reflect.DeepEqual(q, want) {
+				t.Fatalf("got %+v (%v), want %+v", q, err, want)
 			}
 		})
 	}
