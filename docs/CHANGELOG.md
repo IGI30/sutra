@@ -17,6 +17,7 @@
 - A signal, cancel or terminate request that arrives while a workflow continues as new now reaches the new run. Before this it could get `404 NOT_FOUND` although the workflow was still running.
 - A queue or concurrency group limit that does not fit in the database now gets `400`, not `503`, so the SDK no longer retries it. A `PATCH` that sends a `burst` below 1 now replies with the stored value, 1.
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
+- The Go SDK's `WorkflowRun.Get` now follows a run that continued as new to the run that continued it. Before this it moved to the newest run with the same workflow ID, so it could return the result of an unrelated later run. If the next run is archived or not among the newest 200 runs, `Get` returns an error.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
 

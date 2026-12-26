@@ -460,7 +460,7 @@ func (c *Client) Usage(ctx context.Context, from, to string) (*api.UsageResponse
 
 // WorkflowFailedError is returned by WorkflowRun.Get when the run did not complete.
 type WorkflowFailedError struct {
-	Status string // FAILED or TERMINATED
+	Status string // FAILED, CANCELED, TERMINATED or TIMED_OUT
 	Err    *api.Error
 }
 
@@ -471,6 +471,8 @@ func (e *WorkflowFailedError) Error() string {
 func (e *WorkflowFailedError) Unwrap() error { return e.Err }
 
 // Get waits until the run closes and decodes its result into out (may be nil).
+// If the run continued as new, Get waits for the runs that continued it and moves
+// RunID along. It returns an error if the server no longer lists the next run.
 func (r *WorkflowRun) Get(ctx context.Context, out any) error {
 	for {
 		var run api.Run
@@ -482,12 +484,11 @@ func (r *WorkflowRun) Get(ctx context.Context, out any) error {
 		case api.StatusRunning, api.StatusQueued:
 			continue
 		case api.StatusContinuedAsNew:
-			// Follow the chain to the run that continued this one.
-			latest, err := r.c.Describe(ctx, r.ID, "")
+			next, err := r.c.continuedRun(ctx, r.ID, r.RunID)
 			if err != nil {
 				return err
 			}
-			r.RunID = latest.RunID
+			r.RunID = next
 			continue
 		case api.StatusCompleted:
 			if out != nil && len(run.Result) > 0 {
@@ -498,4 +499,30 @@ func (r *WorkflowRun) Get(ctx context.Context, out any) error {
 			return &WorkflowFailedError{Status: run.Status, Err: run.Error}
 		}
 	}
+}
+
+// continuedRun returns the last listed run of the continue-as-new chain that starts
+// at runID. It matches runs by ContinuedFrom, because the newest run of a workflow
+// ID can be an unrelated one that was started later.
+func (c *Client) continuedRun(ctx context.Context, workflowID, runID string) (string, error) {
+	var list api.ListRunsResponse
+	p := c.path("/workflows/%s/runs", url.PathEscape(workflowID))
+	if _, err := c.t.do(ctx, http.MethodGet, p, nil, &list); err != nil {
+		return "", err
+	}
+	next := make(map[string]string, len(list.Runs))
+	for _, run := range list.Runs {
+		if run.ContinuedFrom != "" {
+			next[run.ContinuedFrom] = run.RunID
+		}
+	}
+	last := runID
+	for next[last] != "" {
+		last = next[last]
+	}
+	if last == runID {
+		return "", fmt.Errorf("sutra: run %s of workflow %q continued as new, but the server does not list the next run: it may be archived, or too many runs of this ID came after it",
+			runID, workflowID)
+	}
+	return last, nil
 }
