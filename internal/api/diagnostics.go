@@ -14,6 +14,10 @@ import (
 // GET /workflows/{wid}/events?run_id=&cursor=&limit=&order=asc|desc&type=A,B
 func (h *Handler) listEvents(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	if err := checkEventOrder(q.Get("order")); err != nil {
+		h.writeErr(w, err)
+		return
+	}
 	run, err := h.Engine.GetRun(r.Context(), r.PathValue("ns"), r.PathValue("wid"), q.Get("run_id"))
 	if err != nil {
 		h.writeErr(w, err)

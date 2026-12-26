@@ -337,6 +337,11 @@ func (h *Handler) listWorkflows(w http.ResponseWriter, r *http.Request) { h.sear
 // (up to that long), so clients can wait for a result without a tight loop.
 func (h *Handler) getWorkflow(w http.ResponseWriter, r *http.Request) {
 	ns, wid, runID := r.PathValue("ns"), r.PathValue("wid"), r.URL.Query().Get("run_id")
+	view := r.URL.Query().Get("view")
+	if err := checkRunView(view); err != nil {
+		h.writeErr(w, err)
+		return
+	}
 	var wait time.Duration
 	if s := r.URL.Query().Get("wait"); s != "" {
 		d, err := time.ParseDuration(s)
@@ -355,7 +360,7 @@ func (h *Handler) getWorkflow(w http.ResponseWriter, r *http.Request) {
 		}
 		if !run.Open() || time.Now().After(deadline) || r.Context().Err() != nil || closed(h.Draining) {
 			out := run.API()
-			switch r.URL.Query().Get("view") {
+			switch view {
 			case "summary":
 				out.Input, out.Result, out.State = nil, nil, nil
 			case "input":
@@ -379,12 +384,17 @@ func (h *Handler) getWorkflow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getHistory(w http.ResponseWriter, r *http.Request) {
+	view := r.URL.Query().Get("view")
+	if err := checkHistoryView(view); err != nil {
+		h.writeErr(w, err)
+		return
+	}
 	run, err := h.Engine.GetRun(r.Context(), r.PathValue("ns"), r.PathValue("wid"), r.URL.Query().Get("run_id"))
 	if err != nil {
 		h.writeErr(w, err)
 		return
 	}
-	summary := r.URL.Query().Get("view") == "summary"
+	summary := view == "summary"
 	readSteps := h.Engine.DB.Steps
 	if summary {
 		readSteps = h.Engine.DB.TimelineSteps

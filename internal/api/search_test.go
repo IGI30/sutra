@@ -2,6 +2,8 @@ package api
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -78,5 +80,46 @@ func TestParseSearchOldParams(t *testing.T) {
 	s, err := parseSearch(q)
 	if err != nil || s.Filter.Statuses[0] != "RUNNING" || s.Filter.Types[0] != "Charge" || s.Limit != 50 || s.Filter.Tags["org"] != "acme" {
 		t.Fatalf("%+v %v", s, err)
+	}
+}
+
+func TestCheckReadParams(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		check func(string) error
+		good  []string
+		bad   []string
+	}{
+		{"run view", checkRunView, []string{"", "summary", "input", "result", "state"}, []string{"Summary", "STATE", "sumary"}},
+		{"history view", checkHistoryView, []string{"", "summary"}, []string{"Summary", "sumary", "input", "result", "state"}},
+		{"event order", checkEventOrder, []string{"", "asc", "desc"}, []string{"DESC", "Asc", "newest", "created_desc"}},
+	} {
+		for _, v := range tc.good {
+			if err := tc.check(v); err != nil {
+				t.Errorf("%s %q: %v", tc.name, v, err)
+			}
+		}
+		for _, v := range tc.bad {
+			var ee *engine.Error
+			if err := tc.check(v); !errors.As(err, &ee) || ee.Code != engine.CodeBadRequest {
+				t.Errorf("%s %q: want BAD_REQUEST, got %v", tc.name, v, err)
+			}
+		}
+	}
+}
+
+// The handler has no engine, so a bad value must be rejected before the workflow is loaded.
+func TestReadRoutesRejectBadParams(t *testing.T) {
+	h := &Handler{}
+	for query, serve := range map[string]http.HandlerFunc{
+		"view=sumary":  h.getWorkflow,
+		"view=input":   h.getHistory,
+		"order=newest": h.listEvents,
+	} {
+		w := httptest.NewRecorder()
+		serve(w, httptest.NewRequest(http.MethodGet, "/?"+query, nil))
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d", query, w.Code)
+		}
 	}
 }

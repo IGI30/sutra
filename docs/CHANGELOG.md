@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- A misspelled `view` on `GET /workflows/{id}` or its `/history`, or `order` on its `/events`, now gets `400`. Before this it was ignored, so the reply could hold the full payloads or list the oldest events first. Scripts that send other values must be fixed before upgrading.
 - `sutra server`, `migrate` and `verify-payloads` check their arguments before reading any settings. `-h` and `--help` show help, and an unknown flag or extra argument exits with code `2`. Before this, `sutra migrate --help` applied the pending migrations.
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.
 - `sutra help`, `-h` and `--help` now list commands without database settings. Unknown commands show an error and the same help.
