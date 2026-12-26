@@ -59,10 +59,10 @@ jobs:
         env:
           SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
         run: go test -race -count=1 ./internal/store -run '^Test(AccessPolicyUpgrade|DeletionWindow)DB$' -v
-      - name: Verify a broken schedule does not stop the others
+      - name: Verify schedule isolation and signals during continue-as-new
         env:
           SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
-        run: go test -race -count=1 ./internal/engine -run '^Test(SchedulesRejectUnusableActions|BrokenScheduleDoesNotBlockOthers|BrokenBackfillDoesNotBlockOthers)DB$' -v
+        run: go test -race -count=1 ./internal/engine -run '^Test(SchedulesRejectUnusableActions|BrokenScheduleDoesNotBlockOthers|BrokenBackfillDoesNotBlockOthers|SignalDuringContinueAsNew)DB$' -v
       - name: Verify a shutdown during a usage flush counts once
         env:
           SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
