@@ -83,7 +83,7 @@ Workflow code gets a `sutra.Context`. Use the calls below for every step. Do not
 | `Await(ctx, cond)` | Blocks until `cond()` returns true. `cond` may only read workflow variables. See [Select and cancel](../concepts/select-and-cancel.md#await). |
 | `ExecuteChildWorkflow[T](ctx, opts, type, input)` | Starts a child workflow with its own ID and returns a future for its result. If the child ID is already running, `Get` returns an error. See [Child workflows](../concepts/child-workflows.md). |
 | `Run[T](ctx, name, fn)` | Runs a short `fn` once and saves its result in the journal. Do not use it for slow calls. See [Workflows and the step journal](../concepts/workflows-and-journal.md). |
-| `Go(ctx, fn)` | Starts a workflow coroutine. This is the deterministic version of a goroutine. |
+| `Go(ctx, fn)` | Starts a workflow coroutine. This is the deterministic version of a goroutine. Inside `fn`, use the context it receives. Waiting with the outer one fails the workflow task. |
 | `Now(ctx)` | Returns the current time, saved in the journal so replays see the same value. |
 | `NewUUID(ctx)` | Returns a random UUID, saved in the journal so replays see the same value. |
 | `SetState(ctx, v)` | Publishes a small state value. Read it with `Describe`. See [Tags, search and live state](../concepts/tags-search-state.md). |
