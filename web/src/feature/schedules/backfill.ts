@@ -32,13 +32,15 @@ function wallMs(local: string): number | null {
 /**
  * The UTC instant of a wall-clock time in `tz`. Two passes handle offset
  * changes (DST); a time inside a "spring forward" gap lands just after it.
+ * Such a time exists in neither offset, so the later of the two guesses wins.
  */
 export function zonedToUtc(local: string, tz: string): number | null {
   const wall = wallMs(local);
   if (wall === null) return null;
-  let t = wall - tzOffsetMs(tz, wall);
-  t = wall - tzOffsetMs(tz, t);
-  return t;
+  const first = wall - tzOffsetMs(tz, wall);
+  const second = wall - tzOffsetMs(tz, first);
+  const inGap = second + tzOffsetMs(tz, second) !== wall;
+  return inGap ? Math.max(first, second) : second;
 }
 
 /** A UTC instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") in `tz`. */

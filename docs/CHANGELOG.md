@@ -18,6 +18,7 @@
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
+- Backfill times that daylight saving skips, such as 02:30 on 8 March 2026 in `America/New_York`, now move to just after the gap in the console. Before this, zones behind UTC moved them one hour earlier, which could add a run to the backfill.
 
 Migration 0033 is additive. The first measurement after the upgrade reads all finished runs once.
 

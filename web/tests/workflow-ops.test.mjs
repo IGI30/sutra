@@ -16,6 +16,20 @@ test('wall-clock times convert to and from UTC in the schedule timezone', () => 
   assert.equal(offsetLabel('America/New_York', Date.UTC(2026, 11, 1)), 'UTC-05:00');
 });
 
+test('backfill times around daylight saving changes', () => {
+  // Skipped times land just after the gap, on both sides of UTC.
+  assert.equal(zonedToUtc('2026-03-08T02:30', 'America/New_York'), Date.UTC(2026, 2, 8, 7, 30));
+  assert.equal(zonedToUtc('2026-03-29T02:30', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 1, 30));
+  // The minutes next to each gap.
+  assert.equal(zonedToUtc('2026-03-08T01:59', 'America/New_York'), Date.UTC(2026, 2, 8, 6, 59));
+  assert.equal(zonedToUtc('2026-03-08T03:00', 'America/New_York'), Date.UTC(2026, 2, 8, 7, 0));
+  assert.equal(zonedToUtc('2026-03-29T01:59', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 0, 59));
+  assert.equal(zonedToUtc('2026-03-29T03:00', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 1, 0));
+  // Repeated autumn hours: the first one in New York, the second in Berlin.
+  assert.equal(zonedToUtc('2026-11-01T01:30', 'America/New_York'), Date.UTC(2026, 10, 1, 5, 30));
+  assert.equal(zonedToUtc('2026-10-25T02:30', 'Europe/Berlin'), Date.UTC(2026, 9, 25, 1, 30));
+});
+
 test('default backfill range is the last 30 whole minutes', () => {
   const r = defaultBackfillRange(Date.UTC(2026, 10, 26, 10, 45, 37), 'UTC');
   assert.deepEqual(r, { start: '2026-11-26T10:15', end: '2026-11-26T10:45' });
