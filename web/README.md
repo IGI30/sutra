@@ -53,10 +53,13 @@ the API (`/sutra-con/api/v1`), so no CORS or proxy is needed in production. The 
   picker in the sidebar (filled from `GET /sutra-con/api/v1/namespaces`); the choice is kept in
   `localStorage`. All other calls go to `/sutra-con/api/v1/namespaces/{ns}/...`.
 - Roles decide which buttons show (the server still checks every call). The map lives in
-  `src/feature/auth/permissions.ts`:
-  - `admin`: everything, including cancel/terminate/retry, queue and group limits, Settings.
-  - `client`: start workflows, send signals, cancel/terminate runs, manage schedules.
-  - `worker`: read only.
+  `src/feature/auth/permissions.ts` (see [auth and namespaces](../docs/concepts/auth-and-namespaces.md)):
+  - `admin`: everything in its namespace, including cancel/terminate/retry, bulk operations, queue and group limits, and Settings.
+  - `client`: start workflows, send signals, cancel/terminate runs, manage schedules, and read everything.
+  - `reader`: read workflow contents, signals and history (including exports). Cannot change workflows or manage keys.
+  - `worker`: read only in the console (poll/work tasks through the worker API).
+  - `viewer`: status counts grouped by queue and workflow type; no workflow IDs, contents or exports.
+  - `custom:<name>`: only the actions, queues and workflow types granted in that namespace.
 - Errors come back as `{code, message}`; the message is shown in a toast.
 
 ## Pages
@@ -69,14 +72,17 @@ the API (`/sutra-con/api/v1`), so no CORS or proxy is needed in production. The 
 | Workflows (filters, start dialog) | `/sutra-con/console/workflows` |
 | Workflow detail (timeline, input/result/state, signals, runs, archived) | `/sutra-con/console/workflows/:id?run_id=` |
 | Schedules list / new / detail / edit | `/sutra-con/console/schedules`, `/sutra-con/console/schedules/new`, `/sutra-con/console/schedules/:id`, `/sutra-con/console/schedules/:id/edit` |
+| Bulk operations list / detail | `/sutra-con/console/bulk`, `/sutra-con/console/bulk/:id` |
 | Workers with current task assignments | `/sutra-con/console/workers` |
 | Queues & limits | `/sutra-con/console/queues` |
-| Settings (retention, API keys; admin only) | `/sutra-con/console/settings` |
+| Usage | `/sutra-con/console/usage` |
+| Settings (retention, limits, custom roles, API keys, security activity, namespace deletion; admin only) | `/sutra-con/console/settings` |
 
 ## Checks
 
 ```
 npx tsc -b       # type check
+npm test         # unit tests (tests/*.test.mjs)
 npm run build    # type check + production build into dist/
 ```
 
@@ -149,7 +155,9 @@ handles the hero and scoped SVG path timelines, with `revertOnUpdate` and automa
 cleanup. Both respect reduced motion. The libraries remain in the lazy landing route.
 The official Motion skill and GSAP core, React and timeline skills guided the work.
 
-Run `npm test` on Node 24 (or Node 22.18+) for the browser model's recovery, waits,
-pause and reset invariants. These tests exercise the teaching simulation, not the
-server's execution guarantees. An activity whose result was not committed can retry;
-the inspector shows a stable illustrative idempotency key for that reason.
+Run `npm test` on Node 24 (or Node 22.18+). The suite in `tests/` covers the landing page
+simulation (`demoMachine.test.mjs`)—its recovery, waits, pause and reset invariants—as well as
+console logic for diagnostics, JSON input, limits, payload display, search and workflow ops.
+These tests exercise client-side models and helpers, not the server's execution guarantees.
+An activity whose result was not committed can retry; the inspector shows a stable illustrative
+idempotency key for that reason.
