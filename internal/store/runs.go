@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -208,8 +209,23 @@ func (t *Tx) OpenRunID(ctx context.Context, ns, workflowID string) (uuid.UUID, e
 
 // LockOpenRun locks the RUNNING or QUEUED run for a workflow ID.
 func (t *Tx) LockOpenRun(ctx context.Context, ns, workflowID string) (*RunRow, error) {
-	return scanRun(t.tx.QueryRow(ctx, `SELECT `+runCols+` FROM runs
-		WHERE ns = $1 AND workflow_id = $2 AND status IN ('RUNNING', 'QUEUED') FOR UPDATE`, ns, workflowID))
+	for {
+		run, err := scanRun(t.tx.QueryRow(ctx, `SELECT `+runCols+` FROM runs
+			WHERE ns = $1 AND workflow_id = $2 AND status IN ('RUNNING', 'QUEUED') FOR UPDATE`, ns, workflowID))
+		if !errors.Is(err, ErrNotFound) {
+			return run, err
+		}
+		// If that waited for a run that was continuing as new, the run is now closed and the
+		// next one is not in the statement's snapshot. A new statement sees it.
+		var open bool
+		if err := t.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM runs
+			WHERE ns = $1 AND workflow_id = $2 AND status IN ('RUNNING', 'QUEUED'))`, ns, workflowID).Scan(&open); err != nil {
+			return nil, err
+		}
+		if !open {
+			return nil, ErrNotFound
+		}
+	}
 }
 
 // LockRun locks one run by ID (any status).
