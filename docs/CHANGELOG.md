@@ -17,6 +17,7 @@
 - A queue or concurrency group limit that does not fit in the database now gets `400`, not `503`, so the SDK no longer retries it. A `PATCH` that sends a `burst` below 1 now replies with the stored value, 1.
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
+- When a Go SDK call's context ends while the client is retrying, the error now also says why the last attempt failed, such as `context deadline exceeded; last failure: ... connection refused`. `errors.Is` still matches the context error and `errors.As` finds the last `*APIError`. Code that compares the error with `==` must use `errors.Is`.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
 
 Migration 0033 is additive. The first measurement after the upgrade reads all finished runs once.
