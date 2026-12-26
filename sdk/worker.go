@@ -769,7 +769,7 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 			Message: fmt.Sprintf("activity %q is not registered on queue %q", t.Name, w.queue)})
 		return
 	}
-	state := &activityState{prev: t.Heartbeat, info: ActivityInfo{WorkflowID: t.WorkflowID, RunID: t.RunID,
+	state := &activityState{prev: t.Heartbeat, log: w.log, noHeartbeatTimeout: t.Options.HeartbeatTimeout.D() <= 0, info: ActivityInfo{WorkflowID: t.WorkflowID, RunID: t.RunID,
 		WorkflowType: t.WorkflowType, Name: t.Name, Attempt: t.Attempt, IdempotencyKey: t.IdempotencyKey}}
 	_, span := tracer().Start(withTraceParent(bg, t.TraceParent), "sutra.Activity "+t.Name, trace.WithSpanKind(trace.SpanKindConsumer),
 		trace.WithAttributes(attribute.String("sutra.workflow_id", t.WorkflowID), attribute.String("sutra.run_id", t.RunID),
