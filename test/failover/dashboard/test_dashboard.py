@@ -49,3 +49,24 @@ class DashboardTests(unittest.TestCase):
     def test_units(self):
         self.assertEqual(server.mib('1.5GiB / 2GiB'),1536)
         self.assertEqual(server.mib('512KiB / 1GiB'),0.5)
+
+    def test_malformed_record_counts_once(self):
+        with self.events.open('a') as f:
+            f.write('not json\n')
+            f.write('{"event":"sample","elapsed":2,"completed":1,"running":1,"other":0,"bytes":150}\n')
+        for _ in range(2):
+            s = self.r.read()
+            self.assertEqual(s['invalid'],1)
+            self.assertEqual([row[0] for row in s['samples']],[1,2])
+        line = '{"event":"sample","elapsed":3,"completed":2,"running":1,"other":0,"bytes":200}\n'
+        with self.events.open('a') as f:
+            f.write(line[:20])
+        s = self.r.read()
+        self.assertEqual(s['invalid'],1)
+        self.assertEqual([row[0] for row in s['samples']],[1,2])
+        with self.events.open('a') as f:
+            f.write(line[20:])
+        for _ in range(2):
+            s = self.r.read()
+            self.assertEqual(s['invalid'],1)
+            self.assertEqual([row[0] for row in s['samples']],[1,2,3])
