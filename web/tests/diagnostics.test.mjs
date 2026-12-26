@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGantt, eventCategory, eventChips, eventLabel, eventOutcome, tickStep } from '../src/feature/workflows/diagnostics.ts';
 import { formatAttempts, formatBytes, formatCountdown } from '../src/lib/format.ts';
-import { daySpan, fillDays, groupValues, niceScale, percentChange, previousMonth, thisMonth } from '../src/feature/usage/usage.ts';
+import { compactNumber, daySpan, fillDays, groupValues, niceScale, percentChange, previousMonth, thisMonth } from '../src/feature/usage/usage.ts';
 
 test('event types map to their category', () => {
   assert.equal(eventCategory('WorkflowTaskFailed'), 'workflow_task');
@@ -119,4 +119,22 @@ test('thinned attempt history is explained only when it applies', async () => {
   assert.equal(attemptsThinned(51, 50), false);
   assert.equal(attemptsThinned(214, 50), true);
   assert.equal(attemptsThinned(214, 0), false);
+});
+
+
+test('usage chart scales use whole steps for small integer counts', () => {
+  for (let max = 1; max <= 20; max++) {
+    const scale = niceScale(max);
+    assert.ok(Number.isInteger(scale.step), `fractional step for ${max}`);
+    assert.ok(scale.max >= max, `axis does not reach ${max}`);
+    assert.equal(scale.max % scale.step, 0);
+  }
+  assert.deepEqual(niceScale(100), { max: 100, step: 25 });
+  assert.deepEqual(niceScale(1000), { max: 1000, step: 250 });
+});
+
+test('compact usage numbers promote a rounded thousand k to M', () => {
+  for (const [n, text] of [[999, '999'], [1000, '1k'], [999499, '999k'], [999950, '1M'], [1000000, '1M']]) {
+    assert.equal(compactNumber(n), text);
+  }
 });

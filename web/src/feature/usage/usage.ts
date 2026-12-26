@@ -86,14 +86,17 @@ export function niceScale(max: number, count = 4): { max: number; step: number }
   const mag = 10 ** Math.floor(Math.log10(raw));
   const norm = raw / mag;
   const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
-  const niceStep = step < 1 ? 1 : step;
+  const niceStep = Math.max(1, Math.ceil(step));
   return { max: Math.ceil(max / niceStep) * niceStep, step: niceStep };
 }
 
 /** Compact counts for axis labels: 950, 1.2k, 3.4M. */
 export function compactNumber(n: number): string {
   if (n < 1000) return String(Math.round(n));
-  if (n < 1_000_000) return `${+(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  if (n < 1_000_000) {
+    const thousands = +(n / 1000).toFixed(n < 10_000 ? 1 : 0);
+    return thousands >= 1000 ? "1M" : `${thousands}k`;
+  }
   return `${+(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0)}M`;
 }
 
