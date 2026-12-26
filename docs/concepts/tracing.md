@@ -62,7 +62,7 @@ Tracing never changes how a workflow runs. If the collector is down or slow, spa
 ## Limits
 
 - **Off by default.** Each service must be set up to send spans.
-- **Sampling** (how many traces are kept) is set with the standard `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` settings.
+- **Sampling** (how many traces are kept) is set with `OTEL_TRACES_SAMPLER_ARG` (`0` to `1`, default `1`). The server ignores `OTEL_TRACES_SAMPLER` and decides by trace ID.
 - **Long polls get no span**, so they do not fill your trace view.
 - **The trace context is stored in the database** (`runs.trace_ctx`, `steps.trace_ctx`). See [Migration 0017 and 0018](../reference/database.md#migration-0017-and-0018-sticky-workers-and-trace-context).
 - **One test checks the whole path.** Test TR1 checks that one connected trace covers three services: the e2e client, Sutra, and the worker.
