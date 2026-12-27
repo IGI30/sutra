@@ -23,6 +23,23 @@ test('a search survives a round trip through the URL', () => {
   assert.equal(parseTag('=x'), null);
 });
 
+test('repeated tag keys show only the value used by search and bulk actions', () => {
+  const s = parseSearchParams(new URLSearchParams('tag=customer=a&tag=customer=b'));
+  assert.deepEqual(s.tags, [['customer', 'b']]);
+  assert.deepEqual(toSearchParams(s).getAll('tag'), ['customer=b']);
+  const filter = toRunFilter(s, 0);
+  assert.deepEqual(filter.tags, { customer: 'b' });
+  const query = new URLSearchParams(searchQuery(filter, { order: s.order, limit: s.size }));
+  assert.deepEqual(query.getAll('tag.customer'), ['b']);
+});
+
+test('different tag keys keep both filters even when the values match', () => {
+  const s = parseSearchParams(new URLSearchParams('tag=customer=a&tag=customer.id=a'));
+  assert.deepEqual(s.tags, [['customer', 'a'], ['customer.id', 'a']]);
+  assert.deepEqual(toSearchParams(s).getAll('tag'), ['customer=a', 'customer.id=a']);
+  assert.deepEqual(toRunFilter(s, 0).tags, { customer: 'a', 'customer.id': 'a' });
+});
+
 test('filters become API parameters and a bulk RunFilter', () => {
   const now = Date.parse('2026-11-27T10:00:00Z');
   const s = { ...EMPTY_SEARCH, statuses: ['RUNNING'], tags: [['sutra.backfill', 'b1']], created: { preset: '1h' }, hasTaskError: 'false' };
