@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- The Go SDK now warns, once per attempt, when `RecordHeartbeat` cannot save progress: the activity has no `HeartbeatTimeout`, or the details cannot be encoded as JSON. Details that cannot be encoded no longer replace the last good ones with an empty heartbeat.
 - When a Go SDK call's context ends while the client is retrying, the error now also says why the last attempt failed, such as `context deadline exceeded; last failure: ... connection refused`. `errors.Is` still matches the context error and `errors.As` finds the last `*APIError`. Code that compares the error with `==` must use `errors.Is`.
 - Fixed the Usage chart axis so action counts use whole-number steps, and numbers that round to a million show `1M` instead of `1000k`.
 - The two archive alerts stay quiet when no GCS bucket is configured. Upgrade the servers before loading the updated rules, which use the new `sutra_archiver_enabled` gauge.

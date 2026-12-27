@@ -134,6 +134,9 @@ How heartbeats work:
 - If no heartbeat arrives for `HeartbeatTimeout`, the server fails the attempt with type `HeartbeatTimeout`, and the retry policy decides what happens next.
 - If you have a heartbeat timeout but never call `RecordHeartbeat`, the attempt will time out. Call it even when you have no details: `sutra.RecordHeartbeat(ctx, nil)`.
 - The details are saved on the step. The next attempt reads them with `HeartbeatDetails(ctx, &out)`. It returns `false` if there are none.
+- Heartbeats need `HeartbeatTimeout`. Without it nothing is sent, so no progress is saved and the activity cannot learn about a cancel.
+- Details must be JSON-encodable. If they are not, the SDK keeps the last good details and still counts the call as a heartbeat.
+- In both cases the worker logs a warning, once per attempt, with the activity name.
 
 If the server says this worker no longer owns the attempt (for example, the attempt timed out and was given to another worker, or the run was terminated), the context is canceled. Stop the work when `ctx.Done()` fires.
 
