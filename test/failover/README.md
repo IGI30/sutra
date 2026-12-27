@@ -26,7 +26,7 @@ Run `./test/failover/start.sh endurance` once. Keep Docker Desktop and the logge
 
 Worker interruptions occur at hours 1, 12, 30 and 42. Server interruptions occur at hours 6, 18, 36 and 47. At hour 24 the primary is stopped and the standby is promoted. There is no replacement standby after that point.
 
-The monitor records database size, counts and free space roughly every minute after warmup. It counts only new runs each time, so that the monitor itself adds little load. Container resource samples go to `out/resources.jsonl` every five minutes. The monitor stops the lab if the active database exceeds 24 GiB or either the Docker data disk or host has less than 15 GiB free. A stopped or interrupted test is incomplete. Check the last event and errors.log before interpreting results. There is no automatic restart after Docker or host shutdown.
+The monitor records database size, counts and free space roughly every minute after warmup. It counts only new runs each time, so that the monitor itself adds little load. Container resource samples go to `out/resources.jsonl` every five minutes. A failed sample is recorded and tried again. Five minutes without a good sample ends the run. The monitor stops the lab if the active database exceeds 24 GiB or either the Docker data disk or host has less than 15 GiB free. A stopped or interrupted test is incomplete. Check the last event and errors.log before interpreting results. There is no automatic restart after Docker or host shutdown.
 
 ## Run on a Linux VM
 
@@ -38,7 +38,15 @@ test/failover/bundle.sh HEAD /tmp/sutra-bundle        # on your machine
 sudo systemd-run --unit=sutra-trial sh -c '/data/sutra-bundle/vm.sh trial > /data/sutra-bundle/trial.log 2>&1'
 ```
 
-Use `endurance` instead of `trial` for 48 hours. The path of the newest run is in `latest-trial` or `latest-endurance`. Databases stay on the bundle's disk. A 48-hour run needs about 16 GB plus the 15 GiB safety limit. All three servers must be listed in `nginx.conf`, or the run does not start.
+Use `endurance` instead of `trial` for 48 hours. Do not set `RuntimeMaxSec`. The monitor has its own time limit.
+
+- **One run per host.** `vm.sh` refuses to start while another run is supervised, while containers from another run are up, or while a package update is running.
+- **Service restarts.** If the unit is restarted, for example by a package update, `vm.sh` continues supervising the same run. A monitor that is killed also continues. The timeline shows `resumed` with the seconds without a monitor. The final audit records `monitor_restarts` and `unmonitored_seconds`. An interruption that was due during the gap runs late.
+- **Updates are paused.** `apt-daily.timer` and `apt-daily-upgrade.timer` are stopped for the run and started again when it ends. Install updates and reboot before a long run.
+- **To stop a run**, create `STOP` in its directory. `systemctl stop` ends only the supervision. The run keeps going, and starting `vm.sh` again continues it.
+- **After a host reboot** the containers are down and the run cannot continue. Starting `vm.sh` again marks it as failed. Start it once more for a new run.
+
+The path of the newest run is in `latest-trial` or `latest-endurance`. Databases stay on the bundle's disk. A 48-hour run needs about 16 GB plus the 15 GiB safety limit. All three servers must be listed in `nginx.conf`, or the run does not start.
 
 ## Local reliability dashboard
 

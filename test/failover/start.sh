@@ -4,6 +4,8 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 [[ $(uname -s) = Darwin ]]
+running=$(docker ps --filter name=sutra-ha- --format '{{.Names}}')
+[[ -z $running ]] || { echo "Not starting: containers from another run are up:" $running >&2; exit 3; }
 base="$HOME/.local/share"
 mkdir -p "$base"
 d=$(mktemp -d "$base/sutra-ha-XXXXXXXX")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a Linux amd64 bundle of one commit for vm.sh. Usage: bundle.sh <commit> <empty directory>
+# Build a Linux bundle of one commit for vm.sh. Usage: [GOARCH=arm64] bundle.sh <commit> <empty directory>
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 rev=$(git rev-parse --verify "$1^{commit}")
@@ -9,7 +9,7 @@ src=$(mktemp -d)
 trap 'rm -rf "$src"' EXIT
 git archive "$rev" | tar x -C "$src"
 echo "$rev" > "$out/revision"
-export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+export GOOS=linux GOARCH="${GOARCH:-amd64}" CGO_ENABLED=0
 (cd "$src" && go build -trimpath -o "$out/image/server" ./cmd/sutra && go build -trimpath -o "$out/image/worker" ./test/e2e/worker)
 # The load driver and the lab files come from the working tree.
 go build -trimpath -o "$out/image/traffic" ./test/failover
