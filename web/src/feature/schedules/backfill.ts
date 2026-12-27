@@ -1,6 +1,5 @@
 /**
- * Pure helpers for the schedule backfill form: converting between a
- * `datetime-local` value in the schedule's timezone and UTC. No React and no
+ * Helpers for the schedule backfill form and live list. No React and no
  * path aliases, so the node tests can import this file directly.
  */
 
@@ -64,4 +63,16 @@ export function offsetLabel(tz: string, utcMs: number): string {
 export function backfillProgress(b: { total: number; started: number; skipped: number }): number {
   if (!b.total) return 1;
   return Math.min(1, (b.started + b.skipped) / b.total);
+}
+
+/** Scroll when a new highlighted backfill has a row, and remember the ID across polls. */
+export function scrollToBackfillOnce(
+  highlight: string | undefined,
+  previouslyScrolled: string | undefined,
+  row: Pick<Element, "scrollIntoView"> | null,
+): string | undefined {
+  if (highlight === previouslyScrolled) return previouslyScrolled;
+  if (!highlight || !row) return undefined;
+  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  return highlight;
 }

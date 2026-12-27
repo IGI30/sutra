@@ -11,7 +11,7 @@ import { formatDateTime, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Backfill } from "@/types/sutra.types";
 import { useBackfillActions, useBackfills } from "../hooks";
-import { backfillProgress } from "../backfill";
+import { backfillProgress, scrollToBackfillOnce } from "../backfill";
 
 const STATUS: Record<string, { label: string; variant: "info" | "success" | "warning" | "neutral" }> = {
   RUNNING: { label: "Running", variant: "info" },
@@ -31,9 +31,10 @@ export function BackfillsList({ scheduleId, tz, highlight }: { scheduleId: strin
   const actions = useBackfillActions(scheduleId);
   const [cancel, setCancel] = useState<Backfill | null>(null);
   const highlightRef = useRef<HTMLLIElement | null>(null);
+  const scrolledTo = useRef<string>();
   useEffect(() => {
-    if (highlight && q.data) highlightRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [highlight, q.data]);
+    scrolledTo.current = scrollToBackfillOnce(highlight, scrolledTo.current, highlightRef.current);
+  }, [highlight, q.data, q.isSuccess]);
 
   if (q.isLoading) return <TableSkeleton rows={2} />;
   if (q.isError) return <ErrorCard title="Backfills couldn't be loaded" error={q.error} onRetry={() => q.refetch()} />;

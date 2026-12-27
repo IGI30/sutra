@@ -195,6 +195,8 @@ A **backfill** starts a schedule's workflow for **past** fire times. Use it when
 
 A backfill does not change the schedule itself. Its runs are made as if the schedule had fired at those times.
 
+In the console, a schedule link with `?backfill=<id>` scrolls to that backfill and highlights it. The highlight stays as progress updates, but you can scroll away without the page pulling you back.
+
 ### How to use it
 
 Step 1: preview what would happen. Nothing is started.
