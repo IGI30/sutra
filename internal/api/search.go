@@ -115,6 +115,30 @@ func parseSearch(q url.Values) (*searchQuery, error) {
 	return s, nil
 }
 
+// The check functions accept the values of a read's view or order parameter; empty keeps the default.
+func checkRunView(v string) error {
+	switch v {
+	case "", "summary", "input", "result", "state":
+		return nil
+	}
+	return badRequest("view must be summary, input, result or state")
+}
+
+func checkHistoryView(v string) error {
+	if v == "" || v == "summary" {
+		return nil
+	}
+	return badRequest("view must be summary")
+}
+
+func checkEventOrder(v string) error {
+	switch v {
+	case "", "asc", "desc":
+		return nil
+	}
+	return badRequest("order must be asc or desc")
+}
+
 // searchWorkflows serves GET /workflows: filters, keyset paging and an optional count.
 func (h *Handler) searchWorkflows(w http.ResponseWriter, r *http.Request) {
 	s, err := parseSearch(r.URL.Query())
