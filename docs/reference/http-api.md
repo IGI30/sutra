@@ -1044,7 +1044,7 @@ Query:
 
 Any key for the namespace can call it. It works for archived runs too.
 
-Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps (inputs, outputs and errors resolved unless `inputs=false` is passed), and its signals. Heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
+Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps with outputs and errors, and its signals. Step inputs are included unless you pass `inputs=false`. Heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
 
 Errors: `404 NOT_FOUND` if the workflow or run is unknown.
 
