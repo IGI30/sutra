@@ -1,5 +1,6 @@
 """Monitor one disposable Compose trial and reconcile every run ID."""
 import datetime as dt
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import shutil
 from collections import Counter
 from uuid import UUID
 import subprocess as sp
+import sys
 import time
 
 root = Path(__file__).resolve().parent
@@ -19,6 +21,8 @@ db = 'primary'
 duration = 1800
 counted = 0
 counted_to = str(UUID(int=0))
+# One slow or failed query must not end a two-day run. Failing for this long must.
+SAMPLE_GRACE = 300
 
 
 def schedule_for(seconds):
@@ -87,8 +91,32 @@ def sample():
     return total, done, active
 
 
-def fault(service):
+def promote(before):
+    """Promote the standby once the primary is certainly down, then wait for new work."""
     global db
+    if 'primary' in compose('ps','--status','running','--services').splitlines():
+        raise RuntimeError('primary still running')
+    if sql('select pg_is_in_recovery()', 'standby') != 't':
+        raise RuntimeError('wrong standby role')
+    if sql('select pg_promote(true, 20)', 'standby') != 't':
+        raise RuntimeError('promotion failed')
+    db = 'standby'
+    event('promoted', seconds=round(time.time()-before,3))
+    deadline = time.time()+90  # From here, because a resumed run may promote long after the kill.
+    while True:
+        try:
+            if sql("select count(*) from runs where status='COMPLETED' and created_at>to_timestamp(%f)" % before) != '0':
+                break
+        except sp.SubprocessError:
+            pass  # Still recovering. The deadline below decides.
+        check()
+        if time.time() > deadline:
+            raise TimeoutError('no new completion')
+        time.sleep(.5)
+    event('new_work_completed', seconds=round(time.time()-before,3))
+
+
+def fault(service):
     if db == 'primary' and sql("select sync_state from pg_stat_replication where state='streaming'") != 'sync':
         raise RuntimeError('standby is not synchronous')
     if not sample()[2]:
@@ -97,24 +125,53 @@ def fault(service):
     event('interrupt', service=service)
     compose('kill','-s','SIGKILL',service)
     if service == 'primary':
-        if 'primary' in compose('ps','--status','running','--services').splitlines():
-            raise RuntimeError('primary still running')
-        if sql('select pg_is_in_recovery()', 'standby') != 't':
-            raise RuntimeError('wrong standby role')
-        if sql('select pg_promote(true, 20)', 'standby') != 't':
-            raise RuntimeError('promotion failed')
-        db = 'standby'
-        event('promoted', seconds=round(time.time()-before,3))
-        while sql("select count(*) from runs where status='COMPLETED' and created_at>to_timestamp(%f)" % before) == '0':
-            check()
-            if time.time()-before > 90:
-                raise TimeoutError('no new completion')
-            time.sleep(.5)
-        event('new_work_completed', seconds=round(time.time()-before,3))
+        promote(before)
     else:
         time.sleep(8)
         compose('start',service)
         event('restarted', service=service)
+
+
+def past_events():
+    rows = []
+    for line in (out/'events.jsonl').read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            pass  # The monitor was killed while writing this line.
+    return rows
+
+
+def recover(schedule):
+    """Continue a run whose monitor was stopped. Return the interruptions still to do."""
+    global db
+    if not (out/'events.jsonl').read_bytes().endswith(b'\n'):
+        print(flush=True)  # Close a line cut off by the kill, so the next record is readable.
+    rows = past_events()
+    if any(row['event'] in ('passed','failed','error','stopped') for row in rows):
+        raise RuntimeError('this run has already ended')
+    last = max((row['elapsed'] for row in rows), default=0)
+    event('resumed', gap=round(time.time()-t0-last, 2))
+    running = compose('ps','--status','running','--services').splitlines()
+    if time.time()-t0 < duration-5 and 'driver' not in running:
+        raise RuntimeError('load driver stopped while there was no monitor')
+    begun = [row['service'] for row in rows if row['event'] == 'interrupt']
+    if begun != [service for _, service in schedule[:len(begun)]]:
+        raise RuntimeError('recorded interruptions do not match the schedule')
+    if 'primary' in begun:
+        if sql('select pg_is_in_recovery()', 'standby') == 'f':
+            db = 'standby'  # Promoted, even if the monitor was killed before recording it.
+        elif 'primary' not in running:
+            started = next(row['elapsed'] for row in rows if row.get('service') == 'primary')
+            promote(t0+started)
+        else:
+            compose('kill','-s','SIGKILL','primary')
+            promote(time.time())
+    # Killed between an interruption and its restart, so the service may still be down.
+    if begun and begun[-1] != 'primary' and begun[-1] not in running:
+        compose('start', begun[-1])
+        event('restarted', service=begun[-1])
+    return schedule[len(begun):]
 
 
 def database_rows():
@@ -172,36 +229,53 @@ def audit():
             acc += times[ms]
             if acc*100 >= submitted*p:
                 return ms
+    gaps = [row['gap'] for row in past_events() if row['event'] == 'resumed']
     event('passed' if ok else 'failed', starts=submitted, runs=runs,
+          monitor_restarts=len(gaps), unmonitored_seconds=round(sum(gaps), 2),
           completed=done, mismatches=mismatch, steps=steps, retries=retries,
           start_p50_ms=percentile(50),start_p99_ms=percentile(99))
     if not ok:
         raise RuntimeError('audit mismatch')
 
 
-def main():
+def main(resume=False):
     global t0, duration
     os.chdir(root)
     if not re.fullmatch(r'sutra-ha-[a-z0-9]{8}', project) or not Path('revision').is_file():
         raise SystemExit('Run only from the private lab directory')
     with starts.open() as stream:
         t0 = int(stream.readline().split()[2]) / 1000
-    with (root/'monitor.lock').open('x') as lock:
-        lock.write(str(os.getpid()))
+    # Held until this process ends, however it ends. A plain start must be the first one.
+    lock = (root/'monitor.lock').open('a' if resume else 'x')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit('Another monitor is supervising this run')
     try:
         duration = int(Path('duration').read_text())
         schedule = schedule_for(duration)
         next_stats = 0
         next_sample = 0
+        sampled = time.time()
+        if resume:
+            schedule = recover(schedule)
         while True:
             check()
             elapsed = time.time()-t0
             if schedule and elapsed >= schedule[0][0]:
                 fault(schedule.pop(0)[1])
             if elapsed >= next_sample:
-                total, done, active = sample()
                 next_sample = elapsed + (60 if duration > 1800 and elapsed > 120 else 15)
-                if elapsed < duration-5 and 'driver' not in compose('ps','--status','running','--services').splitlines():
+                try:
+                    total, done, active = sample()
+                    services = compose('ps','--status','running','--services').splitlines()
+                except sp.SubprocessError as exc:
+                    event('sample_failed', reason=str(exc))
+                    if time.time()-sampled > SAMPLE_GRACE:
+                        raise
+                    continue
+                sampled = time.time()
+                if elapsed < duration-5 and 'driver' not in services:
                     raise RuntimeError('load driver exited early')
                 if elapsed >= next_stats:
                     next_stats = elapsed+300
@@ -226,4 +300,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main(resume=sys.argv[1:] == ['--resume'])

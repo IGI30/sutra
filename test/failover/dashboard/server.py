@@ -97,7 +97,7 @@ class Reader:
                 self.bins[int((t-self.first)//60)][ms] += 1
         elif name == 'events.jsonl':
             event = json.loads(line)
-            if event['event'] != 'sample' and event['event'] not in TERMINAL | {'interrupt','restarted','promoted','new_work_completed','stats_unavailable'}:
+            if event['event'] != 'sample' and event['event'] not in TERMINAL | {'interrupt','restarted','promoted','new_work_completed','stats_unavailable','resumed','sample_failed'}:
                 return
             self.events.append({k:v for k,v in event.items() if k not in ('reason', 'time')})
         else:
@@ -179,7 +179,10 @@ def report(s):
     faults = {}
     for e in s['events']:
         kind, service = e['event'],e.get('service','primary')
-        if kind in TERMINAL or kind=='stats_unavailable':
+        if kind in TERMINAL or kind in ('stats_unavailable','sample_failed'):
+            continue
+        if kind=='resumed':
+            lines.append(f"| {stamp(s['start']+e['elapsed'])} | resumed after a gap | monitor | {e['gap']} |")
             continue
         if kind=='interrupt':
             faults[service]=e['elapsed']
