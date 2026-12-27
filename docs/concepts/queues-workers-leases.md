@@ -51,7 +51,7 @@ So one workflow can call activities on another queue, for example a `download` q
 | `WorkflowTaskCompletionTimeout` | Maximum time for the final save after replay and staged uploads | 2 minutes |
 | `Logger` | Where logs go | `slog.Default()` |
 
-The worker starts 2 pollers for workflow tasks (only if it registered workflows) and 2 pollers for activities (only if it registered activities).
+The worker starts 2 pollers for workflow tasks (only if it registered workflows) and 2 pollers for activities (only if it registered activities). Register everything before `Start` or `Run`: a later registration panics, and so does a second one with the same name.
 
 ## Long polling
 

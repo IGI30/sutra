@@ -141,7 +141,7 @@ With `RetryPolicy: nil`, the waits are 1s, 2s, 4s, and so on, up to 100s. The ac
 |---|---|
 | `NewWorker(c, queue, opts)` | Makes a worker for one queue. |
 | `RegisterWorkflow(w, name, fn)` | Registers workflow code on a worker or a replayer. |
-| `RegisterActivity(w, name, fn)` | Registers activity code on a worker. |
+| `RegisterActivity(w, name, fn)` | Registers activity code on a worker. Both register functions panic if the name is already registered there, or if the worker has started. |
 | `Start()` | Starts polling in the background. |
 | `Stop()` | Shuts down gracefully. Waits up to `ShutdownGrace` for running tasks, then cancels the rest. |
 | `Run(stop)` | Starts the worker and blocks until `stop` is closed. Then it stops gracefully. |
