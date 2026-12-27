@@ -56,7 +56,7 @@ test('filters become API parameters and a bulk RunFilter', () => {
   assert.equal(words[0], 'Status: Running');
   assert.equal(words[1], 'Tag sutra.backfill = b1');
   assert.equal(words[3], 'No task error');
-  assert.equal(countText(100000, true), '100,000+');
+  assert.equal(countText(100000, true), (100000).toLocaleString() + '+');
 });
 
 test('workflow return restores the cursor trail for page three', () => {
