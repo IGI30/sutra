@@ -29,7 +29,7 @@ Check the bucket against the database at any time:
 sutra verify-payloads -ns billing -json
 ```
 
-This scans the source tables directly. For each big payload it checks that the object exists. It lists missing references by run. It exits with `1` if any object is missing, so you can use it in a script or a health check. `-concurrency` (default `16`) sets how many checks run at once.
+This scans the source tables directly. For each big payload it checks that the object exists. It lists missing references by run. It exits with `1` if any object is missing, and with `2` if none is missing but some could not be checked, so you can use it in a script or a health check. `-concurrency` (default `16`) sets how many checks run at once.
 
 ## How it works
 
