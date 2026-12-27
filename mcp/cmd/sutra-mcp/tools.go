@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // Only these fields cross the MCP boundary. In particular, never proxy Sutra
@@ -83,10 +84,12 @@ func (c *client) inspect(ctx context.Context, in workflowQuery) (summary, error)
 }
 
 type listQuery struct {
-	Queue  string `json:"queue,omitempty"`
-	Status string `json:"status,omitempty" jsonschema:"A run status such as FAILED or RUNNING"`
-	Cursor string `json:"cursor,omitempty" jsonschema:"Previous next value with identical filters"`
-	Limit  int    `json:"limit,omitempty" jsonschema:"1 to 50. Defaults to 20."`
+	Queue        string `json:"queue,omitempty"`
+	Status       string `json:"status,omitempty" jsonschema:"A run status such as FAILED or RUNNING"`
+	WorkflowType string `json:"workflow_type,omitempty" jsonschema:"Single workflow type name (commas are rejected because the API treats them as separators)"`
+	IDPrefix     string `json:"id_prefix,omitempty" jsonschema:"Workflow ID prefix to match (at most 256 bytes)"`
+	Cursor       string `json:"cursor,omitempty" jsonschema:"Previous next value with identical filters"`
+	Limit        int    `json:"limit,omitempty" jsonschema:"1 to 50. Defaults to 20."`
 }
 type runs struct {
 	Runs []run  `json:"runs"`
@@ -115,11 +118,23 @@ func (c *client) list(ctx context.Context, in listQuery) (runs, error) {
 	if len(in.Cursor) > 1024 || len(in.Status) > 32 {
 		return out, errors.New("invalid cursor or status")
 	}
+	if len(in.WorkflowType) > 256 || strings.Contains(in.WorkflowType, ",") {
+		return out, errors.New("workflow_type must be a single type name of at most 256 bytes without commas")
+	}
+	if len(in.IDPrefix) > 256 {
+		return out, errors.New("id_prefix must be at most 256 bytes")
+	}
 	if in.Cursor != "" {
 		q.Set("cursor", in.Cursor)
 	}
 	if in.Status != "" {
 		q.Set("status", in.Status)
+	}
+	if in.WorkflowType != "" {
+		q.Set("type", in.WorkflowType)
+	}
+	if in.IDPrefix != "" {
+		q.Set("id_prefix", in.IDPrefix)
 	}
 	err = c.read(ctx, "/workflows", q, &out)
 	return out, err

@@ -232,3 +232,60 @@ func TestWindow(t *testing.T) {
 		t.Fatal("accepted negative offset")
 	}
 }
+
+func TestListWorkflowFilters(t *testing.T) {
+	var calls atomic.Int32
+	var gotQueries []string
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/api/v1/namespaces/team/workflows" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		gotQueries = append(gotQueries, r.URL.RawQuery)
+		fmt.Fprint(w, `{"runs":[]}`)
+	})
+
+	cases := []struct {
+		in   listQuery
+		want string
+	}{
+		{
+			in:   listQuery{WorkflowType: "RefundWorkflow"},
+			want: "limit=20&type=RefundWorkflow",
+		},
+		{
+			in:   listQuery{IDPrefix: "order-42"},
+			want: "id_prefix=order-42&limit=20",
+		},
+		{
+			in:   listQuery{Queue: "payments", Status: "FAILED", WorkflowType: "RefundWorkflow", IDPrefix: "order-42", Limit: 5},
+			want: "id_prefix=order-42&limit=5&queue=payments&status=FAILED&type=RefundWorkflow",
+		},
+		{
+			in:   listQuery{WorkflowType: "RefundWorkflow", IDPrefix: "order-42", Cursor: "cur-1"},
+			want: "cursor=cur-1&id_prefix=order-42&limit=20&type=RefundWorkflow",
+		},
+	}
+	for i, tc := range cases {
+		if _, err := c.list(t.Context(), tc.in); err != nil {
+			t.Fatalf("case %d: unexpected error: %v", i, err)
+		}
+		if gotQueries[i] != tc.want {
+			t.Errorf("case %d: query = %q, want %q", i, gotQueries[i], tc.want)
+		}
+	}
+
+	beforeInvalid := calls.Load()
+	for _, bad := range []listQuery{
+		{WorkflowType: strings.Repeat("a", 257)},
+		{WorkflowType: "OrderWorkflow,RefundWorkflow"},
+		{IDPrefix: strings.Repeat("b", 257)},
+	} {
+		if _, err := c.list(t.Context(), bad); err == nil {
+			t.Errorf("expected error for %+v", bad)
+		}
+	}
+	if calls.Load() != beforeInvalid {
+		t.Errorf("invalid filters made %d unexpected HTTP requests", calls.Load()-beforeInvalid)
+	}
+}

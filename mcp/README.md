@@ -88,7 +88,7 @@ Restart the client after changing credentials. On startup and before each live r
 | `sutra_get_guide` | All | “Show me the quickstart, workflow, retries or troubleshooting guide.” |
 | `sutra_get_counts` | Viewer | “Group the most recent 500 runs by queue, type and status.” |
 | `sutra_get_queues` | Reader | “Which paused queues have work ready? How old is the oldest task?” |
-| `sutra_list_workflows` | Reader | “Find the last five BLOCKED runs on orders.” |
+| `sutra_list_workflows` | Reader | “Find the last five FAILED `RefundWorkflow` runs on orders whose ID starts with `order-42`.” |
 | `sutra_inspect_workflow` | Reader | “Check the blockers for order-42 and explain what to investigate.” |
 | `sutra_list_pending_activities` | Reader | “Which activities are in RETRY_WAIT on orders?” |
 
