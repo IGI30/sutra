@@ -81,6 +81,8 @@ Other routes: `GET .../schedules` (list), `GET .../schedules/{id}` (details, nex
 | `start_at` | No fires before this time. For an interval, the gap is counted from here. |
 | `end_at` | No fires after this time. |
 
+The web console shows start and end times in your local timezone, including seconds.
+
 Examples of cron:
 
 - `*/5 * * * *`: every 5 minutes

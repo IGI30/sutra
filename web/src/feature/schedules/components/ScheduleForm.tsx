@@ -15,6 +15,7 @@ import { isGoDuration, isZeroDuration } from "@/lib/format";
 import { jsonToText, parseJsonInput, parseTags, tagsToText } from "@/lib/json";
 import type { OverlapPolicy, Schedule, ScheduleInput } from "@/types/sutra.types";
 import { OVERLAP_OPTIONS } from "../labels";
+import { toLocalInput, fromLocalInput } from "../localTime";
 
 const optionalDuration = z
   .string()
@@ -62,20 +63,6 @@ const schema = z
   });
 
 export type ScheduleFormValues = z.infer<typeof schema>;
-
-/** ISO time -> value for <input type="datetime-local"> (local time). */
-function toLocalInput(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-function fromLocalInput(v: string): string | undefined {
-  if (!v) return undefined;
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-}
 
 export function defaultsFrom(s?: Schedule): ScheduleFormValues {
   return {
@@ -212,10 +199,10 @@ export function ScheduleForm({
             <Input id="s-catchup" {...register("catchup_window")} className="font-mono" placeholder="1h" />
           </FormField>
           <FormField id="s-start" label="Start at" hint="Optional. No fires before this time (your local time).">
-            <Input id="s-start" type="datetime-local" {...register("start_at")} />
+            <Input id="s-start" type="datetime-local" step={1} {...register("start_at")} />
           </FormField>
           <FormField id="s-end" label="End at" error={errors.end_at?.message} hint="Optional. No fires after this time (your local time).">
-            <Input id="s-end" type="datetime-local" {...register("end_at")} />
+            <Input id="s-end" type="datetime-local" step={1} {...register("end_at")} />
           </FormField>
         </div>
         <FormField id="s-overlap" label="If the last run is still open" hint={OVERLAP_OPTIONS.find((o) => o.value === overlap)?.help}>
