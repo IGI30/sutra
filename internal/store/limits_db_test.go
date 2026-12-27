@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
@@ -360,4 +361,75 @@ func TestOpenRunGaugesDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(0, 0, 0)
+}
+
+// Two updates of one queue at the same moment must both be there afterwards, also
+// when the queue has no row yet.
+func TestOverlappingQueueUpdatesKeepBothChangesDB(t *testing.T) {
+	db := openTestDB(t, "store")
+	ctx := context.Background()
+	ns := "queue-update-" + uuid.NewString()[:8]
+	rate, burst := 5.0, 7
+	changes := []func(*api.QueueSettings) error{
+		func(q *api.QueueSettings) error { q.Paused = true; return nil },
+		func(q *api.QueueSettings) error { q.MaxRate = &rate; return nil },
+		func(q *api.QueueSettings) error { q.Burst = burst; return nil },
+	}
+	for _, existing := range []bool{false, true} {
+		for round := range 50 {
+			name := fmt.Sprintf("q-%v-%d", existing, round)
+			if existing {
+				if err := db.PutQueue(ctx, ns, api.QueueSettings{Name: name}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			start := make(chan struct{})
+			errs := make(chan error, len(changes))
+			for _, change := range changes {
+				go func() {
+					<-start
+					_, err := db.UpdateQueue(ctx, ns, name, change)
+					errs <- err
+				}()
+			}
+			close(start)
+			for range changes {
+				if err := <-errs; err != nil {
+					t.Fatal(err)
+				}
+			}
+			q, err := db.GetQueue(ctx, ns, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !q.Paused || q.MaxRate == nil || *q.MaxRate != rate || q.Burst != burst {
+				t.Fatalf("existing=%v round %d lost a change: %+v", existing, round, *q)
+			}
+		}
+	}
+}
+
+// A refused update stores nothing, a new queue starts with a full token bucket as
+// with PutQueue, and an update leaves the tokens of an existing queue alone.
+func TestUpdateQueueStoresOnlyAcceptedChangesDB(t *testing.T) {
+	db := openTestDB(t, "store")
+	ctx := context.Background()
+	ns, name := "queue-refuse-"+uuid.NewString()[:8], "q"
+	if _, err := db.UpdateQueue(ctx, ns, name, func(*api.QueueSettings) error { return errRollback }); !errors.Is(err, errRollback) {
+		t.Fatalf("got %v, want the error of the change", err)
+	}
+	var rows int
+	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM queues WHERE ns = $1`, ns).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("a refused update left %d rows (%v)", rows, err)
+	}
+	for _, burst := range []int{4, 9} {
+		q, err := db.UpdateQueue(ctx, ns, name, func(q *api.QueueSettings) error { q.Burst = burst; return nil })
+		if err != nil || q.Name != name || q.Burst != burst {
+			t.Fatalf("stored %+v (%v)", q, err)
+		}
+		var tokens float64
+		if err := db.Pool.QueryRow(ctx, `SELECT tokens FROM queues WHERE ns = $1 AND name = $2`, ns, name).Scan(&tokens); err != nil || tokens != 4 {
+			t.Fatalf("tokens = %v (%v), want the 4 it started with", tokens, err)
+		}
+	}
 }
