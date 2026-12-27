@@ -59,7 +59,7 @@ the API (`/sutra-con/api/v1`), so no CORS or proxy is needed in production. The 
   - `reader`: read workflow contents, signals and history (including exports). Cannot change workflows or manage keys.
   - `worker`: read only in the console (poll/work tasks through the worker API).
   - `viewer`: status counts grouped by queue and workflow type; no workflow IDs, contents or exports.
-  - `custom:<name>`: only the actions, queues and workflow types granted in that namespace.
+  - `custom:<name>`: a monitor page with status counts, if the role grants them. Its other grants work through the API.
 - Errors come back as `{code, message}`; the message is shown in a toast.
 
 ## Pages
