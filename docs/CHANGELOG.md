@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- Fixed the Usage chart axis so action counts use whole-number steps, and numbers that round to a million show `1M` instead of `1000k`.
 - The two archive alerts stay quiet when no GCS bucket is configured. Upgrade the servers before loading the updated rules, which use the new `sutra_archiver_enabled` gauge.
 - The Workflows page now shows only the last value entered for each tag key, matching the filter used for search and bulk actions.
 - Console schedule editing preserves seconds in start and end times.
