@@ -64,8 +64,9 @@ func Setup(ctx context.Context, version string, log *slog.Logger) (func(context.
 			res = merged
 		}
 	}
+	ratio := SampleRatio(log)
 	tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(&countingExporter{SpanExporter: exp}), sdktrace.WithResource(res),
-		sdktrace.WithSampler(Sampler(SampleRatio())))
+		sdktrace.WithSampler(Sampler(ratio)))
 	otel.SetTracerProvider(tp)
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
@@ -74,16 +75,21 @@ func Setup(ctx context.Context, version string, log *slog.Logger) (func(context.
 	}))
 	metrics.TracingEnabled.Set(1)
 	on.Store(true)
-	log.Info("tracing on: spans go to the OTLP collector set by OTEL_EXPORTER_OTLP_* settings")
+	log.Info("tracing on: spans go to the OTLP collector set by OTEL_EXPORTER_OTLP_* settings", "sample_ratio", ratio)
 	return tp.Shutdown, nil
 }
 
 // SampleRatio is the share of traces the server keeps: OTEL_TRACES_SAMPLER_ARG
-// (0..1), default 1. Bad values fall back to 1.
-func SampleRatio() float64 {
-	if v, err := strconv.ParseFloat(os.Getenv("OTEL_TRACES_SAMPLER_ARG"), 64); err == nil && v >= 0 && v <= 1 {
+// (0..1), default 1. Bad values fall back to 1 with a warning.
+func SampleRatio(log *slog.Logger) float64 {
+	arg := os.Getenv("OTEL_TRACES_SAMPLER_ARG")
+	if arg == "" {
+		return 1
+	}
+	if v, err := strconv.ParseFloat(arg, 64); err == nil && v >= 0 && v <= 1 {
 		return v
 	}
+	log.Warn("OTEL_TRACES_SAMPLER_ARG is not a number from 0 to 1, so the server keeps every trace", "value", arg, "sample_ratio", 1)
 	return 1
 }
 
