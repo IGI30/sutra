@@ -372,9 +372,9 @@ func (db *DB) RunsByWorkflowID(ctx context.Context, ns, workflowID string, limit
 		ORDER BY created_at DESC LIMIT $3`, ns, workflowID, limit))
 }
 
-// ChildRuns lists the child runs of a run.
+// ChildRuns lists the child runs of a run, without their inputs and results.
 func (db *DB) ChildRuns(ctx context.Context, parent uuid.UUID) ([]RunRow, error) {
-	return scanRuns(db.Pool.Query(ctx, `SELECT `+runCols+` FROM runs WHERE parent_run_id = $1 ORDER BY created_at`, parent))
+	return scanRuns(db.Pool.Query(ctx, `SELECT `+searchRunCols+` FROM runs WHERE parent_run_id = $1 ORDER BY created_at`, parent))
 }
 
 // ---- retention ----

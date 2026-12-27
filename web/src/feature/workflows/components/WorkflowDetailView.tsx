@@ -70,9 +70,9 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
   const summary = useRunSummary(workflowId, run?.run_id);
   const pending = usePendingActivities(workflowId, run?.run_id, live, tab === "pending");
   const history = useHistory(workflowId, run?.run_id, tab === "timeline" || tab === "events");
-  const children = useChildren(workflowId, run?.run_id, !!run && (tab === "timeline" || tab === "runs"));
+  const children = useChildren(workflowId, run?.run_id, live, !!run && (tab === "timeline" || tab === "runs"));
   const signals = useSignals(workflowId, run?.run_id, live, !!run && tab === "signals");
-  const runs = useRunsOfWorkflow(workflowId, tab === "runs");
+  const runs = useRunsOfWorkflow(workflowId, live, tab === "runs");
   const missing = runQuery.error instanceof ApiError && runQuery.error.status === 404;
   const archived = useArchivedRuns(workflowId, missing || tab === "archived");
 

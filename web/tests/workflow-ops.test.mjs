@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { backfillProgress, defaultBackfillRange, offsetLabel, tzOffsetMs, utcToZonedInput, zonedToUtc } from '../src/feature/schedules/backfill.ts';
 import { deadlineKind, deadlineNear, eventChips } from '../src/feature/workflows/diagnostics.ts';
+import { runListRefresh } from '../src/feature/workflows/status.ts';
+
+test('a list of runs refreshes while the page\'s run or a listed run is open', () => {
+  assert.equal(runListRefresh(true, undefined, 5000), 5000);
+  assert.equal(runListRefresh(true, [], 5000), 5000);
+  assert.equal(runListRefresh(true, [{ status: 'COMPLETED' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'COMPLETED' }, { status: 'RUNNING' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'QUEUED' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'COMPLETED' }, { status: 'CONTINUED_AS_NEW' }], 5000), false);
+  assert.equal(runListRefresh(false, [], 5000), false);
+  assert.equal(runListRefresh(false, undefined, 5000), false);
+});
 
 test('wall-clock times convert to and from UTC in the schedule timezone', () => {
   assert.equal(tzOffsetMs('Asia/Kolkata', Date.UTC(2026, 10, 26)), 5.5 * 3600_000);
