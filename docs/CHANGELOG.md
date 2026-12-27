@@ -19,6 +19,7 @@
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
+- Opening a backfill link in the console scrolls to the selected backfill once. Progress updates no longer pull the page back after you scroll away.
 
 Migration 0033 is additive. The first measurement after the upgrade reads all finished runs once.
 
