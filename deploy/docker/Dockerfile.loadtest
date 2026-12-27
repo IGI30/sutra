@@ -10,8 +10,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/load ./test/load && CGO_ENABLED=0 go build -o /out/worker ./test/e2e/worker
 
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates && adduser -D -u 10001 tester
+FROM alpine:3.25
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates && adduser -D -u 10001 tester
 COPY --from=build /out/load /out/worker /usr/local/bin/
 USER tester
 WORKDIR /home/tester

@@ -18,7 +18,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: load
-      image: alpine:3.20
+      image: alpine:3.25
       command: ["sleep", "86400"]
       securityContext: { runAsUser: 10001, runAsNonRoot: true, allowPrivilegeEscalation: false }
       resources:
