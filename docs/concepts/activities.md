@@ -188,6 +188,8 @@ req.Header.Set("Idempotency-Key", info.IdempotencyKey)
 |---|---|
 | Activity returns a retryable error | Waits by the retry policy, then tries again |
 | Activity returns a non-retryable error | Fails at once. The workflow gets the error. |
+| Server rejects the activity result as too large (HTTP 413) | Fails immediately with `ActivityResultTooLarge`. Never retried. Return a smaller result or a reference to the data. |
+| Server rejects the activity completion as a bad request (HTTP 400) | Fails the attempt with `ActivityResultRejected` and follows the retry policy. |
 | Attempt runs past `StartToClose` | Fails with `StartToCloseTimeout`, retried per policy |
 | No heartbeat within `HeartbeatTimeout` | Fails with `HeartbeatTimeout`, retried per policy |
 | Worker crashes during an attempt | The lease runs out, which counts as a timeout. Retried per policy. |

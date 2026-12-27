@@ -932,12 +932,26 @@ func safeRun(ctx context.Context, def activityDef, input json.RawMessage) (out j
 
 func (w *Worker) finishActivity(ctx context.Context, t *api.ActivityTask, out json.RawMessage, failure *api.Error) {
 	var err error
+	if failure == nil {
+		_, err = w.c.t.do(ctx, http.MethodPost, w.c.path("/activity-tasks/%d/complete", t.TaskID),
+			api.CompleteActivityRequest{LeaseToken: t.LeaseToken, Output: out}, nil)
+		// These rejections leave the task leased. Report the failure before the
+		// attempt times out, without copying the response body into history.
+		var rejection *APIError
+		if errors.As(err, &rejection) && !IsLeaseLost(err) {
+			switch rejection.Status {
+			case http.StatusRequestEntityTooLarge:
+				failure = &api.Error{Type: "ActivityResultTooLarge", NonRetryable: true,
+					Message: "activity result exceeds the payload limit (413 PAYLOAD_TOO_LARGE)"}
+			case http.StatusBadRequest:
+				failure = &api.Error{Type: "ActivityResultRejected",
+					Message: "server rejected the activity result (400 BAD_REQUEST)"}
+			}
+		}
+	}
 	if failure != nil {
 		_, err = w.c.t.do(ctx, http.MethodPost, w.c.path("/activity-tasks/%d/fail", t.TaskID),
 			api.FailActivityRequest{LeaseToken: t.LeaseToken, Error: *failure}, nil)
-	} else {
-		_, err = w.c.t.do(ctx, http.MethodPost, w.c.path("/activity-tasks/%d/complete", t.TaskID),
-			api.CompleteActivityRequest{LeaseToken: t.LeaseToken, Output: out}, nil)
 	}
 	if err != nil && !IsLeaseLost(err) {
 		w.log.Warn("report activity result failed", "workflow_id", t.WorkflowID, "activity", t.Name, "error", err)

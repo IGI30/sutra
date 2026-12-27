@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -266,6 +267,33 @@ func TestF9_NonRetryable(t *testing.T) {
 	assertFailType(t, err, "Flaky")
 	if n := len(ledger(t, id2)); n != 3 {
 		t.Fatalf("want 3 attempts, got %d", n)
+	}
+}
+
+// The e2e server accepts up to 10 MiB. A rejected result must reach the
+// workflow before the attempt expires, even with retries available.
+func TestOversizedActivityResult(t *testing.T) {
+	q := uniq(t)
+	w := sutra.NewWorker(client, q, sutra.WorkerOptions{})
+	var calls atomic.Int32
+	sutra.RegisterActivity(w, "LargeResult", func(context.Context, int) (string, error) {
+		calls.Add(1)
+		// Exceed the server limit but stay below the 11 MiB nginx limit.
+		return strings.Repeat("x", (10<<20)+1024), nil
+	})
+	sutra.RegisterWorkflow(w, "LargeResultWF", func(ctx sutra.Context, in int) (string, error) {
+		return sutra.ExecuteActivity[string](ctx, "LargeResult", in, sutra.ActivityOptions{
+			StartToClose: time.Minute,
+			RetryPolicy:  &sutra.RetryPolicy{MaxAttempts: 3},
+		}).Get(ctx)
+	})
+	w.Start()
+	t.Cleanup(w.Stop)
+
+	err := result(t, start(t, q, uniq(t), "LargeResultWF", 0), nil, 30*time.Second)
+	assertFailType(t, err, "ActivityResultTooLarge")
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("activity ran %d times, want exactly once", n)
 	}
 }
 
