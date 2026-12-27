@@ -19,7 +19,8 @@ type coroutine struct {
 
 type dispatcher struct {
 	coros    []*coroutine
-	progress int // bumped on every change that could unblock someone
+	active   *coroutine // the one that runs now, nil between runs
+	progress int        // bumped on every change that could unblock someone
 }
 
 // spawn adds a coroutine. It starts on the next executeUntilAllBlocked pass.
@@ -50,9 +51,23 @@ func (c *coroutine) yield() {
 	}
 }
 
-func (c *coroutine) run() {
-	c.resume <- true
+// yield pauses the coroutine that ctx belongs to. Only the running coroutine can
+// pause: the dispatcher waits for that one, so waiting on another would hang both.
+func (ctx Context) yield() {
+	if ctx.env.disp.active != ctx.co {
+		panic("sutra: workflow code waited with the context of another coroutine. " +
+			"Inside sutra.Go, use the context passed to the function, not the outer one")
+	}
+	ctx.co.yield()
+}
+
+// hand gives control to c and waits until it yields or finishes. run is false when
+// c must exit instead.
+func (d *dispatcher) hand(c *coroutine, run bool) {
+	d.active = c
+	c.resume <- run
 	<-c.paused
+	d.active = nil
 }
 
 // executeUntilAllBlocked runs coroutines in order until none can move.
@@ -65,7 +80,7 @@ func (d *dispatcher) executeUntilAllBlocked() *coroutine {
 			if c.done {
 				continue
 			}
-			c.run()
+			d.hand(c, true)
 			if c.panicV != nil {
 				return c
 			}
@@ -83,8 +98,7 @@ func (d *dispatcher) executeUntilAllBlocked() *coroutine {
 func (d *dispatcher) close() {
 	for _, c := range d.coros {
 		if !c.done {
-			c.resume <- false
-			<-c.paused
+			d.hand(c, false)
 		}
 	}
 }
