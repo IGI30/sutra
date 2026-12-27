@@ -12,6 +12,7 @@
 - A path or query value that is not valid UTF-8, or has a NUL byte, such as `GET /workflows/order%00`, now gets `400`, not `503`. It no longer counts as a server error.
 - **Security:** one schedule that could not start its workflow stopped due schedules and backfills in every namespace. Any client key could create one, for example with a negative timeout. Each schedule now fails on its own and is paused with a reason in its note. A backfill is canceled the same way. New schedules with a negative timeout, or a priority outside the 32-bit range, get `400`.
 - Creating or changing a schedule that can never fire now gets `400`: a cron that matches no date, such as `0 0 31 2 *`, or an `end_at` earlier than `start_at`. Before this, it was saved with no next fire time. If such a schedule is already stored, resuming it now returns `400`.
+- Editing a schedule in the console keeps JSON strings and `null` intact. The schedule and start workflow forms now read one tag per line, so commas in values like `filter=a,b=c` no longer split a tag.
 - **Security:** `sutra-history -h` and its flag errors no longer print the value of `SUTRA_API_KEY`. If that output went to a shared log, rotate the key.
 - A server that shuts down during a usage flush no longer writes the same counts twice. A lost connection at that moment [can still do so](concepts/usage.md#limits).
 - A signal, cancel or terminate request that arrives while a workflow continues as new now reaches the new run. Before this it could get `404 NOT_FOUND` although the workflow was still running.

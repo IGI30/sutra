@@ -128,6 +128,10 @@ A paused schedule starts no runs. When you resume it, Sutra looks at the time *n
 
 `PUT` sends the whole schedule. Send every field you want to keep, including `paused`. A `PUT` with no `paused` field un-pauses the schedule. The counters (`fires_total`, `skipped_total`) and `created_at` are kept.
 
+In the console, **Input (JSON)** shows strings in quotes. For example, `"123"` is a string and `123` is a number. Leave the field blank to omit the input, enter `null` for JSON null or `""` for an empty string.
+
+In **Tags**, enter one `key=value` per line. Only the first `=` separates the key from the value, so `filter=a,b=c` is one tag with the value `a,b=c`. The **Start workflow** dialog uses the same format.
+
 ## What happens
 
 ### Each fire gets one workflow ID
