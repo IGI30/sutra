@@ -38,7 +38,7 @@ See [Auth and namespaces](../concepts/auth-and-namespaces.md).
 |---|---|
 | `StartWorkflow(ctx, opts, type, input)` | Starts a run. Returns a `*WorkflowRun`. If the ID is already open, the error passes `IsAlreadyStarted`. |
 | `GetWorkflow(ctx, id)` | Returns a handle to the newest run of that ID. |
-| `Get(ctx, out)` on a `*WorkflowRun` | Waits until the run closes, then decodes its result into `out`. |
+| `Get(ctx, out)` on a `*WorkflowRun` | Waits until the run closes, then decodes its result into `out`. If the run continued as new, it waits for the run that continued it. It returns an error if that run is archived or not among the newest 200 runs of the ID. |
 | `SignalWorkflow(ctx, id, name, payload)` | Sends a named signal to the open run. See [Signals](../concepts/signals.md). |
 | `SignalWithStart(ctx, opts, type, input, signalName, payload)` | Sends a signal to the open run, or starts a run and then sends the signal. See [Signal-with-start](../concepts/signal-with-start.md). |
 | `Describe(ctx, id, runID)` | Returns a run. An empty `runID` means the newest run. See [Tags, search and live state](../concepts/tags-search-state.md). |
@@ -83,7 +83,7 @@ Workflow code gets a `sutra.Context`. Use the calls below for every step. Do not
 | `Await(ctx, cond)` | Blocks until `cond()` returns true. `cond` may only read workflow variables. See [Select and cancel](../concepts/select-and-cancel.md#await). |
 | `ExecuteChildWorkflow[T](ctx, opts, type, input)` | Starts a child workflow with its own ID and returns a future for its result. If the child ID is already running, `Get` returns an error. See [Child workflows](../concepts/child-workflows.md). |
 | `Run[T](ctx, name, fn)` | Runs a short `fn` once and saves its result in the journal. Do not use it for slow calls. See [Workflows and the step journal](../concepts/workflows-and-journal.md). |
-| `Go(ctx, fn)` | Starts a workflow coroutine. This is the deterministic version of a goroutine. |
+| `Go(ctx, fn)` | Starts a workflow coroutine. This is the deterministic version of a goroutine. Inside `fn`, use the context it receives. Waiting with the outer one fails the workflow task. |
 | `Now(ctx)` | Returns the current time, saved in the journal so replays see the same value. |
 | `NewUUID(ctx)` | Returns a random UUID, saved in the journal so replays see the same value. |
 | `SetState(ctx, v)` | Publishes a small state value. Read it with `Describe`. See [Tags, search and live state](../concepts/tags-search-state.md). |
@@ -191,7 +191,7 @@ Staging is for big fan-outs. See [Payloads and GCS](../concepts/payloads-and-gcs
 | `IsLeaseLost(err)` | This worker no longer owns the task. See [Leases and fencing](../concepts/queues-workers-leases.md#leases-and-fencing). |
 | `IsNamespaceLimited(err)` | A namespace limit refused a new run. See [Namespace limits](../concepts/namespace-limits.md). |
 | `NamespaceLimitError` | The typed error behind `IsNamespaceLimited`. It has `Code` and `RetryAfter`. Use `errors.As`. |
-| `WorkflowFailedError` | Returned by `Get` when a run did not complete. `Status` is `FAILED` or `TERMINATED`. |
+| `WorkflowFailedError` | Returned by `Get` when a run did not complete. `Status` is `FAILED`, `CANCELED`, `TERMINATED` or `TIMED_OUT`. |
 | `ErrCanceled` | Returned by durable calls whose context was canceled. A cancellation that `sutra.Run` returns wrapped is a new value, so `err == sutra.ErrCanceled` and `errors.Is(err, sutra.ErrCanceled)` are false for it. Check it with `IsCanceled(err)`. |
 | `APIError` | An error response from the server. It has `Status`, `Code`, `Message` and `RetryAfter`. |
 

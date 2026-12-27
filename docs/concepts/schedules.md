@@ -81,6 +81,8 @@ Other routes: `GET .../schedules` (list), `GET .../schedules/{id}` (details, nex
 | `start_at` | No fires before this time. For an interval, the gap is counted from here. |
 | `end_at` | No fires after this time. |
 
+The web console shows start and end times in your local timezone, including seconds.
+
 Examples of cron:
 
 - `*/5 * * * *`: every 5 minutes
@@ -127,6 +129,10 @@ A paused schedule starts no runs. When you resume it, Sutra looks at the time *n
 ### Update
 
 `PUT` sends the whole schedule. Send every field you want to keep, including `paused`. A `PUT` with no `paused` field un-pauses the schedule. The counters (`fires_total`, `skipped_total`) and `created_at` are kept.
+
+In the console, **Input (JSON)** shows strings in quotes. For example, `"123"` is a string and `123` is a number. Leave the field blank to omit the input, enter `null` for JSON null or `""` for an empty string.
+
+In **Tags**, enter one `key=value` per line. Only the first `=` separates the key from the value, so `filter=a,b=c` is one tag with the value `a,b=c`. The **Start workflow** dialog uses the same format.
 
 ## What happens
 
@@ -192,6 +198,8 @@ func DailyReport(ctx sutra.Context, in ReportIn) error {
 A **backfill** starts a schedule's workflow for **past** fire times. Use it when a run was missed or a job must be run again for old days. For example, a daily report that failed for three days.
 
 A backfill does not change the schedule itself. Its runs are made as if the schedule had fired at those times.
+
+In the console, a schedule link with `?backfill=<id>` scrolls to that backfill and highlights it. The highlight stays as progress updates, but you can scroll away without the page pulling you back.
 
 ### How to use it
 

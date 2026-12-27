@@ -769,7 +769,7 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 			Message: fmt.Sprintf("activity %q is not registered on queue %q", t.Name, w.queue)})
 		return
 	}
-	state := &activityState{prev: t.Heartbeat, info: ActivityInfo{WorkflowID: t.WorkflowID, RunID: t.RunID,
+	state := &activityState{prev: t.Heartbeat, log: w.log, noHeartbeatTimeout: t.Options.HeartbeatTimeout.D() <= 0, info: ActivityInfo{WorkflowID: t.WorkflowID, RunID: t.RunID,
 		WorkflowType: t.WorkflowType, Name: t.Name, Attempt: t.Attempt, IdempotencyKey: t.IdempotencyKey}}
 	_, span := tracer().Start(withTraceParent(bg, t.TraceParent), "sutra.Activity "+t.Name, trace.WithSpanKind(trace.SpanKindConsumer),
 		trace.WithAttributes(attribute.String("sutra.workflow_id", t.WorkflowID), attribute.String("sutra.run_id", t.RunID),
@@ -793,7 +793,8 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 
 	// Background heartbeats: send the latest details, never block the activity.
 	hbDone := make(chan struct{})
-	if hb := t.Options.HeartbeatTimeout.D(); hb > 0 {
+	hb := t.Options.HeartbeatTimeout.D()
+	if hb > 0 {
 		go func() {
 			// heartbeatLoop closes hbDone itself (deferred), also when it panics.
 			defer w.recoverTask("sending activity heartbeats", nil)
@@ -812,6 +813,10 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 	cancel(errActivityDone)
 	<-hbDone
 
+	// A retry or the next worker resumes from the last checkpoint the server has.
+	if err != nil && !lostLease && hb > 0 {
+		lostLease = IsLeaseLost(w.sendLastHeartbeat(bg, t, state, hb))
+	}
 	if shutdownCanceled && !lostLease {
 		// Shutdown canceled it: hand it back so another worker starts it now.
 		_, rerr := w.c.t.do(bg, http.MethodPost, w.c.path("/tasks/%d/release", t.TaskID), api.ReleaseTaskRequest{LeaseToken: t.LeaseToken}, nil)
@@ -842,6 +847,9 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 	w.finishActivity(bg, t, out, nil)
 }
 
+// maxLastHeartbeatWait bounds how long the last heartbeat delays a result or a shutdown.
+const maxLastHeartbeatWait = 2 * time.Second
+
 var (
 	errActivityDone    = errors.New("activity finished")
 	errLeaseLost       = errors.New("lease lost")
@@ -870,15 +878,14 @@ func (w *Worker) heartbeatLoop(ctx context.Context, cancel context.CancelCauseFu
 		}
 		wait := max(time.Until(lastOK.Add(timeout)), interval)
 		hctx, hcancel := context.WithTimeout(ctx, wait)
-		var resp api.HeartbeatResponse
-		status, err := w.c.t.do(hctx, http.MethodPost, w.c.path("/activity-tasks/%d/heartbeat", t.TaskID),
-			api.HeartbeatRequest{LeaseToken: t.LeaseToken, Details: details}, &resp)
+		resp, status, err := w.sendHeartbeat(hctx, t, details)
 		hcancel()
 		if IsLeaseLost(err) {
 			cancel(errLeaseLost)
 			return
 		}
-		if err != nil && ctx.Err() == nil && (temporary(status, err) || errors.Is(err, context.DeadlineExceeded)) {
+		// A request cut off because the attempt ended is still unsent: keep it for sendLastHeartbeat.
+		if err != nil && (ctx.Err() != nil || temporary(status, err) || errors.Is(err, context.DeadlineExceeded)) {
 			s.retryHeartbeat(details, recordedAt, timeout)
 		}
 		if err == nil {
@@ -889,6 +896,29 @@ func (w *Worker) heartbeatLoop(ctx context.Context, cancel context.CancelCauseFu
 			return
 		}
 	}
+}
+
+func (w *Worker) sendHeartbeat(ctx context.Context, t *api.ActivityTask, details json.RawMessage) (resp api.HeartbeatResponse, status int, err error) {
+	status, err = w.c.t.do(ctx, http.MethodPost, w.c.path("/activity-tasks/%d/heartbeat", t.TaskID),
+		api.HeartbeatRequest{LeaseToken: t.LeaseToken, Details: details}, &resp)
+	return resp, status, err
+}
+
+// sendLastHeartbeat sends the progress still waiting when an attempt fails or is handed
+// back. Call it only after heartbeatLoop has stopped. The limit is at most a third of
+// the heartbeat timeout, so a hanging request leaves lease time to report the attempt.
+func (w *Worker) sendLastHeartbeat(ctx context.Context, t *api.ActivityTask, s *activityState, timeout time.Duration) error {
+	details, _, ok := s.takeHeartbeat()
+	if !ok {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, min(timeout/3, maxLastHeartbeatWait))
+	defer cancel()
+	_, _, err := w.sendHeartbeat(ctx, t, details)
+	if err != nil && !IsLeaseLost(err) {
+		w.log.Warn("send last activity heartbeat failed", "workflow_id", t.WorkflowID, "activity", t.Name, "error", err)
+	}
+	return err
 }
 
 func safeRun(ctx context.Context, def activityDef, input json.RawMessage) (out json.RawMessage, err error) {

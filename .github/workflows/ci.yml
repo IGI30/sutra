@@ -59,6 +59,10 @@ jobs:
         env:
           SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
         run: go test -race -count=1 ./internal/store -run '^Test(AccessPolicyUpgrade|DeletionWindow)DB$' -v
+      - name: Verify concurrent queue updates and child run summaries
+        env:
+          SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable
+        run: go test -race -count=1 ./internal/store -run '^Test((OverlappingQueueUpdatesKeepBothChanges|UpdateQueueStoresOnlyAcceptedChanges)DB|DBChildRunsLeaveOutPayloads)$' -v
       - name: Verify schedule isolation and signals during continue-as-new
         env:
           SUTRA_TEST_DB: host=localhost port=5433 user=sutra password=sutra dbname=sutra sslmode=disable

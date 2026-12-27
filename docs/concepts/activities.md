@@ -130,10 +130,14 @@ func ProcessFile(ctx context.Context, in FileIn) (int, error) {
 How heartbeats work:
 - `RecordHeartbeat(ctx, details)` never blocks. It saves the latest details in memory.
 - The SDK sends the latest details to the server in the background. It checks for fresh progress every `HeartbeatTimeout / 3` (1 ms minimum, 30 s maximum). After a temporary send failure, it can retry a recent checkpoint. A newer report replaces it. Choose a timeout that leaves room for network and database delays.
+- When an attempt fails or is released at shutdown, the SDK first sends any progress that is still unsent. It waits at most a third of `HeartbeatTimeout`, and never more than 2 seconds, then reports the attempt either way. A crashed or killed worker sends nothing, so make repeated work safe.
 - Each heartbeat extends the lease by `HeartbeatTimeout`.
 - If no heartbeat arrives for `HeartbeatTimeout`, the server fails the attempt with type `HeartbeatTimeout`, and the retry policy decides what happens next.
 - If you have a heartbeat timeout but never call `RecordHeartbeat`, the attempt will time out. Call it even when you have no details: `sutra.RecordHeartbeat(ctx, nil)`.
 - The details are saved on the step. The next attempt reads them with `HeartbeatDetails(ctx, &out)`. It returns `false` if there are none.
+- Heartbeats need `HeartbeatTimeout`. Without it nothing is sent, so no progress is saved and the activity cannot learn about a cancel.
+- Details must be JSON-encodable. If they are not, the SDK keeps the last good details and still counts the call as a heartbeat.
+- In both cases the worker logs a warning, once per attempt, with the activity name.
 
 If the server says this worker no longer owns the attempt (for example, the attempt timed out and was given to another worker, or the run was terminated), the context is canceled. Stop the work when `ctx.Done()` fires.
 

@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { backfillProgress, defaultBackfillRange, offsetLabel, tzOffsetMs, utcToZonedInput, zonedToUtc } from '../src/feature/schedules/backfill.ts';
 import { deadlineKind, deadlineNear, eventChips } from '../src/feature/workflows/diagnostics.ts';
+import { runListRefresh } from '../src/feature/workflows/status.ts';
+
+test('a list of runs refreshes while the page\'s run or a listed run is open', () => {
+  assert.equal(runListRefresh(true, undefined, 5000), 5000);
+  assert.equal(runListRefresh(true, [], 5000), 5000);
+  assert.equal(runListRefresh(true, [{ status: 'COMPLETED' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'COMPLETED' }, { status: 'RUNNING' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'QUEUED' }], 5000), 5000);
+  assert.equal(runListRefresh(false, [{ status: 'COMPLETED' }, { status: 'CONTINUED_AS_NEW' }], 5000), false);
+  assert.equal(runListRefresh(false, [], 5000), false);
+  assert.equal(runListRefresh(false, undefined, 5000), false);
+});
 
 test('wall-clock times convert to and from UTC in the schedule timezone', () => {
   assert.equal(tzOffsetMs('Asia/Kolkata', Date.UTC(2026, 10, 26)), 5.5 * 3600_000);
@@ -14,6 +26,20 @@ test('wall-clock times convert to and from UTC in the schedule timezone', () => 
   assert.equal(zonedToUtc('not a date', 'UTC'), null);
   assert.equal(offsetLabel('Asia/Kolkata', Date.UTC(2026, 10, 26)), 'UTC+05:30');
   assert.equal(offsetLabel('America/New_York', Date.UTC(2026, 11, 1)), 'UTC-05:00');
+});
+
+test('backfill times around daylight saving changes', () => {
+  // Skipped times land just after the gap, on both sides of UTC.
+  assert.equal(zonedToUtc('2026-03-08T02:30', 'America/New_York'), Date.UTC(2026, 2, 8, 7, 30));
+  assert.equal(zonedToUtc('2026-03-29T02:30', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 1, 30));
+  // The minutes next to each gap.
+  assert.equal(zonedToUtc('2026-03-08T01:59', 'America/New_York'), Date.UTC(2026, 2, 8, 6, 59));
+  assert.equal(zonedToUtc('2026-03-08T03:00', 'America/New_York'), Date.UTC(2026, 2, 8, 7, 0));
+  assert.equal(zonedToUtc('2026-03-29T01:59', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 0, 59));
+  assert.equal(zonedToUtc('2026-03-29T03:00', 'Europe/Berlin'), Date.UTC(2026, 2, 29, 1, 0));
+  // Repeated autumn hours: the first one in New York, the second in Berlin.
+  assert.equal(zonedToUtc('2026-11-01T01:30', 'America/New_York'), Date.UTC(2026, 10, 1, 5, 30));
+  assert.equal(zonedToUtc('2026-10-25T02:30', 'Europe/Berlin'), Date.UTC(2026, 9, 25, 1, 30));
 });
 
 test('default backfill range is the last 30 whole minutes', () => {

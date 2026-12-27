@@ -2,8 +2,18 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- The Runs tab and the timeline of an open workflow now refresh their child workflows every five seconds, like the rest of the page. Before this, a finished child could stay "Running" and a new child was missing until you pressed Refresh. The list of children no longer reads their inputs and results from the database.
+- Backfill times that daylight saving skips, such as 02:30 on 8 March 2026 in `America/New_York`, now move to just after the gap in the console. Before this, zones behind UTC moved them one hour earlier, which could add a run to the backfill.
+- A misspelled `view` on `GET /workflows/{id}` or its `/history`, or `order` on its `/events`, now gets `400`. Before this it was ignored, so the reply could hold the full payloads or list the oldest events first. Scripts that send other values must be fixed before upgrading.
+- The Go SDK now warns, once per attempt, when `RecordHeartbeat` cannot save progress: the activity has no `HeartbeatTimeout`, or the details cannot be encoded as JSON. Details that cannot be encoded no longer replace the last good ones with an empty heartbeat.
+- When a Go SDK call's context ends while the client is retrying, the error now also says why the last attempt failed, such as `context deadline exceeded; last failure: ... connection refused`. `errors.Is` still matches the context error and `errors.As` finds the last `*APIError`. Code that compares the error with `==` must use `errors.Is`.
+- Fixed the Usage chart axis so action counts use whole-number steps, and numbers that round to a million show `1M` instead of `1000k`.
+- The two archive alerts stay quiet when no GCS bucket is configured. Upgrade the servers before loading the updated rules, which use the new `sutra_archiver_enabled` gauge.
+- The Workflows page now shows only the last value entered for each tag key, matching the filter used for search and bulk actions.
+- Console schedule editing preserves seconds in start and end times.
 - `sutra server`, `migrate` and `verify-payloads` check their arguments before reading any settings. `-h` and `--help` show help, and an unknown flag or extra argument exits with code `2`. Before this, `sutra migrate --help` applied the pending migrations.
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.
+- The Go SDK now sends unsent heartbeat progress before it reports a failed activity attempt or releases it at shutdown, so the next attempt repeats less work. Rebuild workers to get this.
 - `sutra help`, `-h` and `--help` now list commands without database settings. Unknown commands show an error and the same help.
 - Fixed lost context when an activity, `sutra.Run` or a workflow wraps a `sutra.Error`. The type and retry setting are kept, and the message is now the full wrapped text. A wrapped cancellation returned by `sutra.Run` is a new value, so `err == sutra.ErrCanceled` and `errors.Is(err, sutra.ErrCanceled)` are false for it. To detect it, use `sutra.IsCanceled`. Rebuild workers with the updated Go SDK to get the fix.
 - `Authorization: bearer <key>` now works in any letter case, and a `401` reply names the scheme in `WWW-Authenticate`. Before this, a lowercase `bearer` got "missing API key".
@@ -12,13 +22,18 @@
 - A path or query value that is not valid UTF-8, or has a NUL byte, such as `GET /workflows/order%00`, now gets `400`, not `503`. It no longer counts as a server error.
 - **Security:** one schedule that could not start its workflow stopped due schedules and backfills in every namespace. Any client key could create one, for example with a negative timeout. Each schedule now fails on its own and is paused with a reason in its note. A backfill is canceled the same way. New schedules with a negative timeout, or a priority outside the 32-bit range, get `400`.
 - Creating or changing a schedule that can never fire now gets `400`: a cron that matches no date, such as `0 0 31 2 *`, or an `end_at` earlier than `start_at`. Before this, it was saved with no next fire time. If such a schedule is already stored, resuming it now returns `400`.
+- Editing a schedule in the console keeps JSON strings and `null` intact. The schedule and start workflow forms now read one tag per line, so commas in values like `filter=a,b=c` no longer split a tag.
 - **Security:** `sutra-history -h` and its flag errors no longer print the value of `SUTRA_API_KEY`. If that output went to a shared log, rotate the key.
 - A server that shuts down during a usage flush no longer writes the same counts twice. A lost connection at that moment [can still do so](concepts/usage.md#limits).
 - A signal, cancel or terminate request that arrives while a workflow continues as new now reaches the new run. Before this it could get `404 NOT_FOUND` although the workflow was still running.
 - A queue or concurrency group limit that does not fit in the database now gets `400`, not `503`, so the SDK no longer retries it. A `PATCH` that sends a `burst` below 1 now replies with the stored value, 1.
+- Two `PATCH` requests for the same queue at the same moment now both take effect, for example a pause and a new `max_rate`. Before this, the second one could undo the first although both got `200`.
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
+- The Go SDK's `WorkflowRun.Get` now follows a run that continued as new to the run that continued it. Before this it moved to the newest run with the same workflow ID, so it could return the result of an unrelated later run. If the next run is archived or not among the newest 200 runs, `Get` returns an error.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
+- Workflow code that waits with the wrong context, such as the outer one inside `sutra.Go`, now fails the workflow task with a message that says so. Before this, the worker hung: the task kept its slot, `Worker.Stop` never returned and the run showed no error.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
+- Opening a backfill link in the console scrolls to the selected backfill once. Progress updates no longer pull the page back after you scroll away.
 
 Migration 0033 is additive. The first measurement after the upgrade reads all finished runs once.
 

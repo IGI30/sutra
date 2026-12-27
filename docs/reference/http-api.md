@@ -282,7 +282,7 @@ Errors: `404 NOT_FOUND` when there is no such run. `400` for a bad `wait` or `ru
 
 `wait` example: `GET ...?wait=30s` returns at once if the run is already closed. Otherwise it waits up to 30 seconds and returns the current status. It does not return a result until the run closes. Poll again if the status is still `RUNNING`.
 
-The single-run GET accepts optional `view=summary`, `input`, `result` or `state`. The summary returns run metadata. The other views include only the named payload with the metadata. The default returns the complete run.
+The single-run GET accepts optional `view=summary`, `input`, `result` or `state`. The summary returns run metadata. The other views include only the named payload with the metadata. The default returns the complete run. Any other value, including a different letter case, returns `400 BAD_REQUEST`.
 
 For run-specific actions use `POST .../workflows/{wid}/runs/{rid}/{action}`, where the action is `signals`, `cancel`, `terminate` or `retry-task`. These routes use the same request bodies and permissions as the workflow-level actions. The server verifies the run ID while holding the open run lock and returns `409 CONFLICT` if another execution now owns that workflow ID. Older replicas return a missing-route error during a rolling upgrade. The workflow-level routes continue to target the current open run.
 
@@ -292,7 +292,7 @@ For run-specific actions use `POST .../workflows/{wid}/runs/{rid}/{action}`, whe
 
 Query: `run_id` (optional, as above).
 
-The default response contains the run and its steps in sequence order, including resolved payloads. Add `view=summary` for the console timeline. This omits run input, result and state, and step inputs, outputs, heartbeat payloads and activity options. For open runs it also returns `pending_activities`, keyed by step number, with the eligible time, assigned worker and applicable lease, attempt and overall deadlines.
+The default response contains the run and its steps in sequence order, including resolved payloads. Add `view=summary` for the console timeline. This omits run input, result and state, and step inputs, outputs, heartbeat payloads and activity options. For open runs it also returns `pending_activities`, keyed by step number, with the eligible time, assigned worker and applicable lease, attempt and overall deadlines. `summary` is the only view; any other non-empty value returns `400 BAD_REQUEST`.
 
 Use `GET .../workflows/{wid}/steps/{seq}?run_id={run_id}` to fetch one full step, including its payloads and activity settings. Both reads require namespace read access.
 
@@ -699,7 +699,7 @@ Errors: `400 BAD_REQUEST` for a bad cron or interval, an unknown timezone, both 
 | `"burst": 5` | Set the burst |
 | `"paused": true` | Pause activity starts on the queue |
 
-Fields you leave out keep their values. Any other field name gets `400`. The same ranges apply as for `PUT`, and the reply shows the stored values.
+Fields you leave out keep their values. Any other field name gets `400`. The same ranges apply as for `PUT`, and the reply shows the stored values. Requests for the same queue at the same moment run one after the other, so none of them undoes another.
 
 ```bash
 curl -s -X PATCH http://localhost:7233/api/v1/namespaces/billing/queues/sync \
@@ -771,7 +771,7 @@ Query:
 - `run_id`: the run. Default: the newest run.
 - `cursor`: the `next` value from the previous page. Default: start of the history.
 - `limit`: 1 to 1000. Default 100.
-- `order`: `asc` (default) or `desc` (newest first).
+- `order`: `asc` (default) or `desc` (newest first). Any other value returns `400 BAD_REQUEST`.
 - `type`: a comma list of event types to keep, for example `type=ActivityAttemptFailed,ActivityFailed`.
 - `seq`: only the events of this step, for example `seq=3`. A bad value returns `400 BAD_REQUEST`.
 
@@ -1040,10 +1040,11 @@ Errors: `404 NOT_FOUND` if the backfill does not exist.
 
 Query:
 - `run_id`: the run to export. Empty = the newest run of this workflow ID (live runs first, then archived).
+- `inputs`: set `inputs=false` to omit step inputs (omitted or any other value includes resolved step inputs by default).
 
 Any key for the namespace can call it. It works for archived runs too.
 
-Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps (outputs and errors resolved), and its signals. Step inputs, heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
+Response, `200`: a history document. `format` is `sutra.history` and `version` is `1`. It has the run, its steps with outputs and errors, and its signals. Step inputs are included unless you pass `inputs=false`. Heartbeat details and retry options are left out. The SDK reads it with `Client.ExportHistory`, and `sutra-history` saves it. See [Replay testing](../guides/replay-testing.md).
 
 Errors: `404 NOT_FOUND` if the workflow or run is unknown.
 

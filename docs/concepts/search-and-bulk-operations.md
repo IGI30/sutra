@@ -26,6 +26,8 @@ Every filter is optional. Filters combine with AND, so a run must match all of t
 | `schedule_id`, `parent_run_id`, `concurrency_key` | `schedule_id=daily-invoices` | Runs from a schedule, children of one run, or one concurrency group |
 | `has_task_error` | `has_task_error=true` | Runs whose last workflow task failed |
 
+In the Workflows console, entering `customer=b` after `customer=a` replaces the first tag filter. Shared links with repeated tag keys also use the last value for each key.
+
 ### Order and paging
 
 - `order=created_desc` (default): newest first.

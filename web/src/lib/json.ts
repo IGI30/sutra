@@ -9,11 +9,11 @@ export function parseJsonInput(text: string): { ok: true; value: unknown } | { o
   }
 }
 
-/** "key=value" lines (or comma separated) into a tags map. */
+/** One key=value per line. Commas and additional equals signs belong to the value. */
 export function parseTags(text: string): { ok: true; value: Record<string, string> | undefined } | { ok: false; error: string } {
   const out: Record<string, string> = {};
   const parts = text
-    .split(/[\n,]/)
+    .split("\n")
     .map((p) => p.trim())
     .filter(Boolean);
   for (const part of parts) {
@@ -32,13 +32,6 @@ export function tagsToText(tags?: Record<string, unknown>): string {
 }
 
 export function jsonToText(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "string") {
-    try {
-      return JSON.stringify(JSON.parse(value), null, 2);
-    } catch {
-      return JSON.stringify(value);
-    }
-  }
+  if (value === undefined) return "";
   return JSON.stringify(value, null, 2);
 }

@@ -8,7 +8,7 @@ import { SelectField } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { RUN_STATUSES } from "@/types/sutra.types";
 import { STATUS_LABEL } from "../status";
-import { EMPTY_SEARCH, RANGE_PRESETS, parseTag, type SearchState, type TimeRange } from "../search";
+import { EMPTY_SEARCH, RANGE_PRESETS, parseTag, parseTagFilters, type SearchState, type TimeRange } from "../search";
 
 const STATUS_OPTIONS = [...RUN_STATUSES.map((s) => ({ value: s as string, label: STATUS_LABEL[s] })), { value: "BLOCKED", label: "Blocked" }];
 
@@ -83,7 +83,7 @@ export function SearchFilters({ value, onChange }: { value: SearchState; onChang
           label="Tags"
           mono
           value={value.tags.map(([k, v]) => `${k}=${v}`)}
-          onChange={(list) => set("tags", list.map(parseTag).filter((t): t is [string, string] => !!t))}
+          onChange={(list) => set("tags", parseTagFilters(list))}
           placeholder="key=value, Enter"
           validate={(t) => (parseTag(t) ? null : "Write a tag as key=value, e.g. sutra.backfill=…")}
           className="w-[22rem]"

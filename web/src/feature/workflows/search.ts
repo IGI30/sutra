@@ -82,6 +82,16 @@ export function parseTag(text: string): [string, string] | null {
   return key ? [key, t.slice(i + 1).trim()] : null;
 }
 
+/** Keep the last value per key, just as toRunFilter does for bulk actions. */
+export function parseTagFilters(entries: string[]): SearchState["tags"] {
+  const tags = new Map<string, string>();
+  for (const entry of entries) {
+    const tag = parseTag(entry);
+    if (tag) tags.set(...tag);
+  }
+  return [...tags];
+}
+
 function readRange(p: URLSearchParams, name: "created" | "closed"): TimeRange {
   const preset = p.get(name);
   if (preset && RANGE_PRESETS.some((r) => r.value === preset)) return { preset: preset as RangePreset };
@@ -104,7 +114,7 @@ export function parseSearchParams(p: URLSearchParams): SearchState {
     queue: p.get("queue") ?? "",
     idPrefix: p.get("id_prefix") ?? "",
     runId: p.get("run_id") ?? "",
-    tags: p.getAll("tag").map(parseTag).filter((t): t is [string, string] => !!t),
+    tags: parseTagFilters(p.getAll("tag")),
     created: readRange(p, "created"),
     closed: readRange(p, "closed"),
     scheduleId: p.get("schedule_id") ?? "",

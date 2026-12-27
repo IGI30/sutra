@@ -13,6 +13,14 @@ export const STATUS_LABEL: Record<RunStatus, string> = {
 };
 
 /**
+ * How often a list of runs refreshes: while the run on the page is open, new runs can appear in the list.
+ * After that it goes on only for a run in the list that is still open, such as a child that outlives its parent.
+ */
+export function runListRefresh(live: boolean, runs: { status: RunStatus }[] | undefined, every: number): number | false {
+  return live || runs?.some((r) => isOpen(r.status)) ? every : false;
+}
+
+/**
  * RUNNING blue, QUEUED gray, COMPLETED green, FAILED red, CANCELED/TERMINATED amber,
  * TIMED_OUT red outline with a clock (failed-like, but told apart by shape and icon),
  * CONTINUED_AS_NEW purple.

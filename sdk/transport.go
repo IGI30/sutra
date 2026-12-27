@@ -78,10 +78,18 @@ func (t *transport) do(ctx context.Context, method, path string, in, out any) (i
 		}
 	}
 	start := time.Now()
+	var failure error // the last temporary failure, reported if ctx ends
 	for attempt := 0; ; attempt++ {
 		status, err := t.once(ctx, method, path, body, out)
-		if err == nil || !temporary(status, err) || ctx.Err() != nil || time.Since(start) > t.maxElapsed {
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return status, withFailure(err, failure)
+		}
+		if err == nil || !temporary(status, err) || time.Since(start) > t.maxElapsed {
 			return status, err
+		}
+		failure = err
+		if ctx.Err() != nil {
+			return status, withFailure(ctx.Err(), failure)
 		}
 		wait := min(time.Duration(100<<min(attempt, 7))*time.Millisecond, 5*time.Second) // 100ms .. 5s
 		wait = jitterBackoff(wait)
@@ -96,10 +104,19 @@ func (t *transport) do(ctx context.Context, method, path string, in, out any) (i
 		}
 		select {
 		case <-ctx.Done():
-			return status, ctx.Err()
+			return status, withFailure(ctx.Err(), failure)
 		case <-time.After(wait):
 		}
 	}
+}
+
+// withFailure adds why the server could not be reached to the error of an ended
+// context, so that errors.Is and errors.As find both.
+func withFailure(ended, failure error) error {
+	if failure == nil {
+		return ended
+	}
+	return fmt.Errorf("%w; last failure: %w", ended, failure)
 }
 
 func (t *transport) once(ctx context.Context, method, path string, body []byte, out any) (int, error) {

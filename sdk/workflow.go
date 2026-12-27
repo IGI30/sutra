@@ -183,7 +183,7 @@ type Future[T any] struct{ f *future }
 func (f Future[T]) Get(ctx Context) (T, error) {
 	var v T
 	for !f.f.ready {
-		ctx.co.yield()
+		ctx.yield()
 	}
 	ctx.env.disp.progress++ // this coroutine moved on; others may now be unblocked
 	if f.f.err != nil {
@@ -609,12 +609,13 @@ func NewUUID(ctx Context) string {
 // (changed by other coroutines, signal handlers, etc.).
 func Await(ctx Context, cond func() bool) {
 	for !cond() {
-		ctx.co.yield()
+		ctx.yield()
 	}
 	ctx.env.disp.progress++
 }
 
 // Go starts fn as a workflow coroutine (the deterministic version of a goroutine).
+// fn must wait with the context it gets. Waiting with the outer one panics.
 func Go(ctx Context, fn func(ctx Context)) {
 	e := ctx.env
 	sc := ctx.sc
@@ -818,7 +819,7 @@ func (c SignalChannel) take(out any) {
 // Each signal is received exactly once.
 func (c SignalChannel) Receive(ctx Context, out any) {
 	for !c.available() {
-		ctx.co.yield()
+		ctx.yield()
 	}
 	c.take(out)
 }
@@ -877,7 +878,7 @@ func (s *Selector) Select(ctx Context) {
 				return
 			}
 		}
-		ctx.co.yield()
+		ctx.yield()
 	}
 }
 

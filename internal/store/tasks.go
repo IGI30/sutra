@@ -508,6 +508,43 @@ func (db *DB) PutQueue(ctx context.Context, ns string, q api.QueueSettings) erro
 	return err
 }
 
+// UpdateQueue changes one queue's settings with change, and returns what was stored.
+// The row stays locked from the read to the write, so overlapping updates run one
+// after the other and none of them is lost. A queue without a row starts from no
+// limits. An error from change stores nothing. change may run more than once.
+func (db *DB) UpdateQueue(ctx context.Context, ns, name string, change func(*api.QueueSettings) error) (*api.QueueSettings, error) {
+	var q api.QueueSettings
+	err := db.InTx(ctx, func(t *Tx) error {
+		q = api.QueueSettings{Name: name}
+		// There is no row to lock before the first update, so add one. A second
+		// request for the same new queue waits here until the first commits. No conflict
+		// target: the table has two unique keys, and the race can end on either.
+		tag, err := t.tx.Exec(ctx, `INSERT INTO queues (ns, name) VALUES ($1, $2) ON CONFLICT DO NOTHING`, ns, name)
+		if err != nil {
+			return err
+		}
+		if err := t.tx.QueryRow(ctx, `SELECT max_running, max_rate, burst, paused FROM queues WHERE ns = $1 AND name = $2 FOR UPDATE`, ns, name).
+			Scan(&q.MaxRunning, &q.MaxRate, &q.Burst, &q.Paused); err != nil {
+			return err
+		}
+		if err := change(&q); err != nil {
+			return err
+		}
+		q.Burst = max(q.Burst, 1)
+		// A new queue starts with a full bucket, as in PutQueue.
+		if _, err := t.tx.Exec(ctx, `UPDATE queues SET max_running = $3, max_rate = $4, burst = $5::int, paused = $6,
+			tokens = CASE WHEN $7 THEN $5::float8 ELSE tokens END, updated_at = now() WHERE ns = $1 AND name = $2`,
+			ns, name, q.MaxRunning, q.MaxRate, q.Burst, q.Paused, tag.RowsAffected() == 1); err != nil {
+			return err
+		}
+		return t.notify(ctx, ns, name, "activity")
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &q, nil
+}
+
 // HeartbeatWorkflowTask extends a workflow task's lease while slow workflow code runs.
 func (db *DB) HeartbeatWorkflowTask(ctx context.Context, ns string, taskID int64, token uuid.UUID, lease time.Duration) error {
 	tag, err := db.Pool.Exec(ctx, liveLease+` UPDATE tasks SET lease_expires_at = clock_timestamp() + ($4::bigint * interval '1 millisecond')

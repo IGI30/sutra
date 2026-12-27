@@ -221,44 +221,43 @@ func (h *Handler) patchQueue(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, err)
 		return
 	}
-	cur, err := h.Engine.DB.GetQueue(r.Context(), ns, name)
-	if err != nil {
-		h.writeErr(w, err)
-		return
-	}
+	q, err := h.Engine.DB.UpdateQueue(r.Context(), ns, name, func(q *api.QueueSettings) error {
+		return applyQueuePatch(q, patch)
+	})
+	h.reply(w, q, err)
+}
+
+// applyQueuePatch puts the fields sent into q and checks the result.
+func applyQueuePatch(q *api.QueueSettings, patch map[string]json.RawMessage) error {
 	for k, v := range patch {
 		null := string(v) == "null"
-		var perr error
+		var err error
 		switch k {
 		case "max_running":
-			cur.MaxRunning = nil
+			q.MaxRunning = nil
 			if !null {
-				perr = json.Unmarshal(v, &cur.MaxRunning)
+				err = json.Unmarshal(v, &q.MaxRunning)
 			}
 		case "max_rate":
-			cur.MaxRate = nil
+			q.MaxRate = nil
 			if !null {
-				perr = json.Unmarshal(v, &cur.MaxRate)
+				err = json.Unmarshal(v, &q.MaxRate)
 			}
 		case "burst":
-			perr = json.Unmarshal(v, &cur.Burst)
+			err = json.Unmarshal(v, &q.Burst)
 		case "paused":
-			perr = json.Unmarshal(v, &cur.Paused)
+			err = json.Unmarshal(v, &q.Paused)
 		default:
-			perr = errors.New("unknown field " + k)
+			err = errors.New("unknown field " + k)
 		}
-		if perr != nil {
-			h.writeErr(w, badRequest(k+": "+perr.Error()))
-			return
+		if err != nil {
+			return badRequest(k + ": " + err.Error())
 		}
 	}
-	if msg := validateQueueLimits(*cur); msg != "" {
-		h.writeErr(w, badRequest(msg))
-		return
+	if msg := validateQueueLimits(*q); msg != "" {
+		return badRequest(msg)
 	}
-	cur.Burst = max(cur.Burst, 1) // PutQueue stores at least 1; reply with the stored value
-	cur.Name = name
-	h.reply(w, cur, h.Engine.DB.PutQueue(r.Context(), ns, *cur))
+	return nil
 }
 
 // ---- API keys ----

@@ -1,6 +1,5 @@
 /**
- * Pure helpers for the schedule backfill form: converting between a
- * `datetime-local` value in the schedule's timezone and UTC. No React and no
+ * Helpers for the schedule backfill form and live list. No React and no
  * path aliases, so the node tests can import this file directly.
  */
 
@@ -32,13 +31,15 @@ function wallMs(local: string): number | null {
 /**
  * The UTC instant of a wall-clock time in `tz`. Two passes handle offset
  * changes (DST); a time inside a "spring forward" gap lands just after it.
+ * Such a time exists in neither offset, so the later of the two guesses wins.
  */
 export function zonedToUtc(local: string, tz: string): number | null {
   const wall = wallMs(local);
   if (wall === null) return null;
-  let t = wall - tzOffsetMs(tz, wall);
-  t = wall - tzOffsetMs(tz, t);
-  return t;
+  const first = wall - tzOffsetMs(tz, wall);
+  const second = wall - tzOffsetMs(tz, first);
+  const inGap = second + tzOffsetMs(tz, second) !== wall;
+  return inGap ? Math.max(first, second) : second;
 }
 
 /** A UTC instant as a `datetime-local` value ("YYYY-MM-DDTHH:mm") in `tz`. */
@@ -64,4 +65,16 @@ export function offsetLabel(tz: string, utcMs: number): string {
 export function backfillProgress(b: { total: number; started: number; skipped: number }): number {
   if (!b.total) return 1;
   return Math.min(1, (b.started + b.skipped) / b.total);
+}
+
+/** Scroll when a new highlighted backfill has a row, and remember the ID across polls. */
+export function scrollToBackfillOnce(
+  highlight: string | undefined,
+  previouslyScrolled: string | undefined,
+  row: Pick<Element, "scrollIntoView"> | null,
+): string | undefined {
+  if (highlight === previouslyScrolled) return previouslyScrolled;
+  if (!highlight || !row) return undefined;
+  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  return highlight;
 }
