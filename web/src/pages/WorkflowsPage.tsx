@@ -23,6 +23,7 @@ import { ORDERS, PAGE_SIZES, countText, hasFilters, parseSearchParams, toRunFilt
 import { workflowLink } from "../feature/workflows/status";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { copyText } from "../lib/clipboard";
 import { formatNumber } from "../lib/format";
 import { cn } from "../lib/utils";
 import { BULK_LIMITS, type Run, type SearchOrder } from "../types/sutra.types";
@@ -103,8 +104,12 @@ function WorkflowsPage() {
           <>
             <Button
               variant="outline"
-              onClick={() => {
-                void navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Link to this search copied"));
+              onClick={async () => {
+                if (await copyText(window.location.href)) {
+                  toast.success("Link to this search copied");
+                } else {
+                  toast.error("Couldn't copy link to clipboard");
+                }
               }}
             >
               <Link2 /> Copy link

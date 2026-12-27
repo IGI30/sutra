@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
+import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 
 import { cn } from "@/lib/utils";
 
@@ -56,12 +58,12 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       aria-label={`Copy ${label}`}
       className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
+        if (await copyText(text)) {
           setDone(true);
           setTimeout(() => setDone(false), 1500);
-        } catch {
-          /* clipboard blocked: nothing to do */
+        } else {
+          setDone(false);
+          toast.error("Couldn't copy to clipboard");
         }
       }}
     >
