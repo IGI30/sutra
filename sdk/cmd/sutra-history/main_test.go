@@ -16,8 +16,8 @@ func writeHistory(t *testing.T, name, activity, input string) string {
 		Format:  api.HistoryFormat,
 		Version: api.HistoryFormatVersion,
 		Inputs:  true,
-		Run: api.Run{WorkflowID: "workflow-1", WorkflowType: "Example"},
-		Steps: []api.Step{{Seq: 1, Kind: "activity", Name: activity, Input: json.RawMessage(input)}},
+		Run:     api.Run{WorkflowID: "workflow-1", WorkflowType: "Example"},
+		Steps:   []api.Step{{Seq: 1, Kind: "activity", Name: activity, Input: json.RawMessage(input)}},
 	}
 	b, err := json.Marshal(doc)
 	if err != nil {
