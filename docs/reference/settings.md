@@ -60,7 +60,7 @@ Server auth to GCS uses Workload Identity or Application Default Credentials. Th
 
 Notes:
 - Retention (how many days closed runs stay in Postgres) is set per namespace with the API, not with a setting. The default is 30 days. See [Retention and archive](../concepts/retention-and-archive.md).
-- The archive needs `SUTRA_GCS_BUCKET`. Without it, closed runs stay in Postgres. The Helm deployment sets `SUTRA_REQUIRE_GCS_BUCKET=true` so startup fails if the bucket name is missing.
+- The archive needs `SUTRA_GCS_BUCKET`. Without it, closed runs stay in Postgres. `SUTRA_REQUIRE_GCS_BUCKET` defaults to `false` and the Helm chart does not set it; to fail startup when the bucket name is missing in a Helm deployment, add `SUTRA_REQUIRE_GCS_BUCKET=true` to the Secret referenced by `existingSecret` (default `sutra-server`).
 - Example for tests: `SUTRA_ARCHIVE_INTERVAL=2s` and `SUTRA_AUTH_CACHE_TTL=1s` make the e2e tests run fast (see `deploy/compose/docker-compose.e2e.yml`).
 
 
