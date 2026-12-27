@@ -150,7 +150,7 @@ Local compose uses the key `sutra_local_dev_admin_key`. Do not use it outside yo
 
 ## Limits
 
-- Keys are not scoped to single queues or single workflow types. A key has a role for a whole namespace.
+- Built-in roles are not scoped to individual queues or workflow types. A custom role belongs to one namespace and can grant actions on specific queues and workflow types, using exact names.
 - A key cannot move between namespaces. Make a new key in the other namespace.
 - Use the primary database for authorization. Read replicas may lag.
 - Namespace names are part of the URL. Pick short, plain names such as `billing` or `shop-prod`.
