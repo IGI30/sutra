@@ -108,6 +108,7 @@ opts := sutra.WorkerOptions{
 |---|---|---|---|
 | `sutra_schedule_runs_started_total` | counter | none | Runs started by schedules. |
 | `sutra_archived_runs_total` | counter | `result` | Closed runs moved out of Postgres. `result` is `ok` or `error`. |
+| `sutra_archiver_enabled` | gauge | none | `1` when the replica has a GCS bucket for archiving, `0` otherwise. |
 | `sutra_archiver_last_success_timestamp_seconds` | gauge | none | When the archiver last finished a pass with no errors. |
 
 ### Deadlines and backfills
@@ -229,6 +230,8 @@ server accepts a start.
 ## Alert rules
 
 All rules are in `deploy/prometheus/sutra-alerts.yml`. Route them to Slack with Alertmanager.
+
+`SutraArchiveOverdue` and `SutraArchiverStuck` consider only replicas with `sutra_archiver_enabled == 1`. Without `SUTRA_GCS_BUCKET`, archive lag can grow while both alerts stay quiet. A configured archiver with no successful pass still triggers `SutraArchiverStuck` after the alert's waiting period. Upgrade the servers before loading the rules so the new gauge is available.
 
 The alerts for namespace limits and payload cleanup (`SutraNamespaceLimitRejections`, `SutraNamespaceNearOpenRunsLimit`, `SutraNamespaceNearStorageLimit`, `SutraOpenRunsCounterDrift`, `SutraPayloadCleanupStuck`, `SutraPayloadCleanupDeleteFailures`, `SutraPayloadSoftDeleteShort`, `SutraPayloadCleanupBlockedByLongTransaction`) are in `deploy/prometheus/sutra-alerts.yml`. What to do for each one is in [Operating](../guides/operating.md).
 

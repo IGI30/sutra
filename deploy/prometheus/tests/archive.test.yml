@@ -1,0 +1,123 @@
+rule_files:
+  - ../sutra-alerts.yml
+
+evaluation_interval: 1m
+tests:
+  - name: archiving disabled, overdue rows still in Postgres
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-1"}'
+        values: '7200x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '0x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts: []
+  - name: enabled and making progress
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '1x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '0+60x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts: []
+  - name: last success two hours ago with overdue archives
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '1x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-1"}'
+        values: '7200x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '3600x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "A closed run is over an hour past its archival deadline"
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The retention archiver has not finished a pass for over an hour"
+  - name: enabled but no pass has succeeded
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '1x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '0x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The retention archiver has not finished a pass for over an hour"
+  - name: a healthy replica keeps the shared archiver current
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '1x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archiver_enabled{instance="server-2"}'
+        values: '1x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-2"}'
+        values: '0x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-2"}'
+        values: '0+60x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts: []
+  - name: a disabled replica cannot mask a stalled archiver
+    interval: 1m
+    input_series:
+      - series: 'sutra_archiver_enabled{instance="server-1"}'
+        values: '1x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-1"}'
+        values: '0x180'
+      - series: 'sutra_archiver_enabled{instance="server-2"}'
+        values: '0x180'
+      - series: 'sutra_archiver_last_success_timestamp_seconds{instance="server-2"}'
+        values: '0+60x180'
+      - series: 'sutra_archive_lag_seconds{instance="server-2"}'
+        values: '7200x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: SutraArchiveOverdue
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SutraArchiverStuck
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The retention archiver has not finished a pass for over an hour"

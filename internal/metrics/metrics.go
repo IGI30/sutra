@@ -54,6 +54,8 @@ var (
 		Name: "sutra_schedule_runs_started_total", Help: "Runs started by schedules."})
 	Archived = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "sutra_archived_runs_total", Help: "Closed runs moved out of Postgres after retention."}, []string{"result"})
+	archiverEnabled = promauto.NewGauge(prometheus.GaugeOpts{
+		Name: "sutra_archiver_enabled", Help: "1 when this replica has a bucket configured for archiving, 0 otherwise."})
 	ArchiverLastSuccess = promauto.NewGauge(prometheus.GaugeOpts{
 		Name: "sutra_archiver_last_success_timestamp_seconds", Help: "When the archiver last finished a pass without errors."})
 
@@ -119,3 +121,12 @@ var (
 	ScheduleLag = promauto.NewGauge(prometheus.GaugeOpts{
 		Name: "sutra_schedule_lag_seconds", Help: "How late the most overdue schedule fire is."})
 )
+
+// SetArchiverEnabled records whether this replica has a bucket for the retention loop.
+func SetArchiverEnabled(enabled bool) {
+	if enabled {
+		archiverEnabled.Set(1)
+	} else {
+		archiverEnabled.Set(0)
+	}
+}
