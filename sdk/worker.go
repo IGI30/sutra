@@ -127,7 +127,8 @@ type Worker struct {
 	cache    *stickyCache // workflows paused between tasks (sticky workers)
 }
 
-// NewWorker creates a worker for queue. Register workflows and activities, then call Run or Start.
+// NewWorker creates a worker for queue. Register workflows and activities, then call Run or Start:
+// a worker that has started takes no more registrations.
 func NewWorker(c *Client, queue string, opts WorkerOptions) *Worker {
 	if opts.MaxConcurrentActivities <= 0 {
 		opts.MaxConcurrentActivities = 100
@@ -191,9 +192,37 @@ type WorkflowRegistry interface {
 	addWorkflow(name string, def workflowDef)
 }
 
-func (w *Worker) addWorkflow(name string, def workflowDef) { w.workflows[name] = def }
+func (w *Worker) addWorkflow(name string, def workflowDef) {
+	w.shutdownMu.Lock()
+	defer w.shutdownMu.Unlock()
+	w.mustNotBeStarted("workflow", name)
+	addDef(w.workflows, "workflow", name, def)
+}
+
+func (w *Worker) addActivity(name string, def activityDef) {
+	w.shutdownMu.Lock()
+	defer w.shutdownMu.Unlock()
+	w.mustNotBeStarted("activity", name)
+	addDef(w.activities, "activity", name, def)
+}
+
+// mustNotBeStarted: running tasks read the maps without a lock, and Start decides once
+// what to poll for.
+func (w *Worker) mustNotBeStarted(kind, name string) {
+	if w.started {
+		panic(fmt.Sprintf("sutra: %s %q registered after the worker for queue %q started; register everything before Start or Run", kind, name, w.queue))
+	}
+}
+
+func addDef[D any](defs map[string]D, kind, name string, def D) {
+	if _, ok := defs[name]; ok {
+		panic(fmt.Sprintf("sutra: %s %q is registered twice", kind, name))
+	}
+	defs[name] = def
+}
 
 // RegisterWorkflow registers workflow code under a name, on a Worker or a Replayer.
+// It panics if the name is taken there, or if the Worker has already started.
 func RegisterWorkflow[In, Out any](w WorkflowRegistry, name string, fn func(Context, In) (Out, error)) {
 	w.addWorkflow(name, workflowDef{run: func(ctx Context, raw json.RawMessage) (json.RawMessage, error) {
 		var in In
@@ -210,9 +239,10 @@ func RegisterWorkflow[In, Out any](w WorkflowRegistry, name string, fn func(Cont
 	}})
 }
 
-// RegisterActivity registers activity code under a name.
+// RegisterActivity registers activity code under a name. It panics if the worker already
+// has an activity with that name, or if it has already started.
 func RegisterActivity[In, Out any](w *Worker, name string, fn func(context.Context, In) (Out, error)) {
-	w.activities[name] = activityDef{run: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+	w.addActivity(name, activityDef{run: func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
 		var in In
 		if len(raw) > 0 && string(raw) != "null" {
 			if err := json.Unmarshal(raw, &in); err != nil {
@@ -224,7 +254,7 @@ func RegisterActivity[In, Out any](w *Worker, name string, fn func(context.Conte
 			return nil, err
 		}
 		return json.Marshal(out)
-	}}
+	}})
 }
 
 // Start begins polling in the background. Call Stop to shut down.
@@ -243,6 +273,9 @@ func (w *Worker) Start() {
 			w.pollers.Add(1)
 			go w.pollLoop(p, slots, poll)
 		}
+	}
+	if len(w.workflows) == 0 && len(w.activities) == 0 {
+		w.log.Warn("worker started with no workflows or activities registered, so it never asks for work")
 	}
 	if len(w.workflows) > 0 {
 		start("workflow", w.wfSlots, w.pollWorkflowTask)
@@ -805,7 +838,10 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 	}
 
 	finished := w.watchOverdue(ctx.Done(), &w.overdueActs, "activity "+t.Name)
-	out, err := safeRun(ctx, def, t.Input)
+	out, err := safeRun(ctx, def, t.Input, func(r any, stack []byte) {
+		w.log.Error("activity panicked", "activity", t.Name, "workflow_id", t.WorkflowID, "run_id", t.RunID,
+			"attempt", t.Attempt, "panic", fmt.Sprint(r), "stack", string(stack))
+	})
 	finished()
 	shutdownCanceled := err != nil && w.actCtx.Err() != nil
 	lostLease := errors.Is(context.Cause(ctx), errLeaseLost)
@@ -921,10 +957,16 @@ func (w *Worker) sendLastHeartbeat(ctx context.Context, t *api.ActivityTask, s *
 	return err
 }
 
-func safeRun(ctx context.Context, def activityDef, input json.RawMessage) (out json.RawMessage, err error) {
+// safeRun runs an activity and turns its panic into a failure of type Panic. The failure
+// keeps only the short message, as the stack can be long; onPanic, when set, gets the
+// panic value and the stack to log it.
+func safeRun(ctx context.Context, def activityDef, input json.RawMessage, onPanic func(r any, stack []byte)) (out json.RawMessage, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &api.Error{Type: "Panic", Message: fmt.Sprint(r)}
+			if onPanic != nil {
+				onPanic(r, debug.Stack())
+			}
 		}
 	}()
 	return def.run(ctx, input)

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 import { hasValue, prettyJson } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -34,12 +36,12 @@ export function JsonView({
             aria-label={`Copy ${label ?? "JSON"}`}
             className="absolute right-2 top-2 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(text);
+              if (await copyText(text)) {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
-              } catch {
-                /* clipboard blocked */
+              } else {
+                setCopied(false);
+                toast.error("Couldn't copy to clipboard");
               }
             }}
           >

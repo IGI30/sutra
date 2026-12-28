@@ -130,7 +130,7 @@ These control big fan-outs, sticky workers and tracing. See [Payloads and GCS](.
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | standard OpenTelemetry | Endpoint for traces only. Used when `SUTRA_TRACING=on`. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | standard OpenTelemetry | Extra headers sent with each export (for example, an auth token). Used when `SUTRA_TRACING=on`. |
 | `OTEL_SERVICE_NAME` | standard OpenTelemetry | Service name shown in the trace view. Used when `SUTRA_TRACING=on`. |
-| `OTEL_TRACES_SAMPLER_ARG` | `1` | Share of traces the server keeps (0 to 1), decided by trace ID. The server ignores a caller's "sampled" flag, so a client cannot force it to record everything. `OTEL_TRACES_SAMPLER` is not used by the server. |
+| `OTEL_TRACES_SAMPLER_ARG` | `1` | Share of traces the server keeps (0 to 1), decided by trace ID. With any other value, such as `5` or `5%`, the server logs a warning and keeps every trace. The server ignores a caller's "sampled" flag, so a client cannot force it to record everything. `OTEL_TRACES_SAMPLER` is not used by the server. |
 | `OTEL_BSP_*` | standard OpenTelemetry | Batch settings for sending spans. Used when `SUTRA_TRACING=on`. |
 
 Example: sticky workers and tracing on, with a collector in the cluster:

@@ -3,6 +3,7 @@ package payloadgc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -22,11 +23,12 @@ type Exister interface {
 
 // VerifyResult is the outcome of Verify.
 type VerifyResult struct {
-	Refs     int64                 // references checked
-	Objects  int64                 // distinct objects checked
-	Missing  []store.PayloadRefRow // references whose object does not exist, by run
-	Errors   int64                 // objects that could not be checked (kept out of Missing)
-	Duration time.Duration
+	Refs       int64                 // references checked
+	Objects    int64                 // distinct objects checked
+	Missing    []store.PayloadRefRow // references whose object does not exist, by run
+	Errors     int64                 // objects that could not be checked (kept out of Missing)
+	FirstError string                `json:",omitempty"` // why the first of them could not be checked
+	Duration   time.Duration
 }
 
 // Verify walks every payload reference of ns ("" = all namespaces) straight from the
@@ -59,6 +61,9 @@ func Verify(ctx context.Context, db *store.DB, objs Exister, ns string, concurre
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {
+					if res.Errors == 0 {
+						res.FirstError = fmt.Sprintf("%s: %v", name, err)
+					}
 					res.Errors++
 					checked[name] = true // unknown: not reported as missing
 					if firstErr == nil && ctx.Err() != nil {

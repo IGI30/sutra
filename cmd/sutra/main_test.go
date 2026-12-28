@@ -7,6 +7,9 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/debrajrout/sutra/internal/payloadgc"
+	"github.com/debrajrout/sutra/internal/store"
 )
 
 // Exercise main in a subprocess because it exits on invalid input. The caller
@@ -77,5 +80,23 @@ func TestCLIWithoutSettings(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestVerifyExitCode(t *testing.T) {
+	missing := []store.PayloadRefRow{{Object: "payloads/a"}}
+	for _, tt := range []struct {
+		name string
+		res  payloadgc.VerifyResult
+		want int
+	}{
+		{"no problems", payloadgc.VerifyResult{Refs: 1, Objects: 1}, 0},
+		{"a missing object", payloadgc.VerifyResult{Missing: missing}, 1},
+		{"a failed check", payloadgc.VerifyResult{Errors: 1}, 2},
+		{"both", payloadgc.VerifyResult{Missing: missing, Errors: 1}, 1},
+	} {
+		if got := verifyExitCode(&tt.res); got != tt.want {
+			t.Errorf("%s: exit code %d, want %d", tt.name, got, tt.want)
+		}
 	}
 }

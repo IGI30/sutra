@@ -2,6 +2,9 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- The Go SDK worker now logs an error line when an activity panics, with the activity name, workflow ID, run ID, attempt and the stack. Before this, the log said nothing and only the short `Panic` message reached the server. The failure sent to the server stays short and has no stack.
+- Console copy buttons now report blocked clipboard access. If copying a new API key fails, the console selects the key and explains how to copy it manually.
+- Documentation now distinguishes metadata-only viewer keys and scoped custom roles from roles that can read full workflow data. No access rules changed.
 - Go workers now report rejected activity results immediately instead of waiting for a timeout. An oversized result (413) fails with `ActivityResultTooLarge` without retrying the activity. A bad request (400) fails with `ActivityResultRejected` and follows the retry policy. Rebuild workers to pick up the fix.
 - The Runs tab and the timeline of an open workflow now refresh their child workflows every five seconds, like the rest of the page. Before this, a finished child could stay "Running" and a new child was missing until you pressed Refresh. The list of children no longer reads their inputs and results from the database.
 - Backfill times that daylight saving skips, such as 02:30 on 8 March 2026 in `America/New_York`, now move to just after the gap in the console. Before this, zones behind UTC moved them one hour earlier, which could add a run to the backfill.
@@ -11,7 +14,8 @@
 - Fixed the Usage chart axis so action counts use whole-number steps, and numbers that round to a million show `1M` instead of `1000k`.
 - The two archive alerts stay quiet when no GCS bucket is configured. Upgrade the servers before loading the updated rules, which use the new `sutra_archiver_enabled` gauge.
 - The Workflows page now shows only the last value entered for each tag key, matching the filter used for search and bulk actions.
-- Console schedule editing preserves seconds in start and end times.
+- `sutra verify-payloads` now exits with `2`, not `0`, when no object is missing but some could not be checked, for example because the bucket cannot be read. It also shows the first error. Exit code `1` still means missing objects.
+- Console schedule editing preserves seconds in start and end times, and leaves unchanged limits at their original instants when clocks go back.
 - `sutra server`, `migrate` and `verify-payloads` check their arguments before reading any settings. `-h` and `--help` show help, and an unknown flag or extra argument exits with code `2`. Before this, `sutra migrate --help` applied the pending migrations.
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.
 - The Go SDK now sends unsent heartbeat progress before it reports a failed activity attempt or releases it at shutdown, so the next attempt repeats less work. Rebuild workers to get this.
@@ -31,7 +35,9 @@
 - Two `PATCH` requests for the same queue at the same moment now both take effect, for example a pause and a new `max_rate`. Before this, the second one could undo the first although both got `200`.
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
 - The Go SDK's `WorkflowRun.Get` now follows a run that continued as new to the run that continued it. Before this it moved to the newest run with the same workflow ID, so it could return the result of an unrelated later run. If the next run is archived or not among the newest 200 runs, `Get` returns an error.
+- The server now logs a warning when `OTEL_TRACES_SAMPLER_ARG` is not a number from 0 to 1, such as `5` or `5%`. It still keeps every trace then. The "tracing on" log line shows the ratio in use.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
+- The Go SDK now panics with a clear message when a workflow or activity name is registered twice on one worker or `Replayer`, or when something is registered after the worker started. Before this, the last registration won, and a late one could race with running tasks or never get a task. A worker that starts with nothing registered logs a warning. Before you upgrade, check that your code registers each name once and before `Start` or `Run`.
 - Workflow code that waits with the wrong context, such as the outer one inside `sutra.Go`, now fails the workflow task with a message that says so. Before this, the worker hung: the task kept its slot, `Worker.Stop` never returned and the run showed no error.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
 - Opening a backfill link in the console scrolls to the selected backfill once. Progress updates no longer pull the page back after you scroll away.

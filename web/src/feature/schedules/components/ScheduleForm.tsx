@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -57,9 +57,6 @@ const schema = z
         ctx.addIssue({ code: "custom", path: ["interval"], message: "Enter an interval like 15m or 1h" });
       }
     }
-    if (v.start_at && v.end_at && new Date(v.end_at) <= new Date(v.start_at)) {
-      ctx.addIssue({ code: "custom", path: ["end_at"], message: "End must be after start" });
-    }
   });
 
 export type ScheduleFormValues = z.infer<typeof schema>;
@@ -89,7 +86,14 @@ export function defaultsFrom(s?: Schedule): ScheduleFormValues {
   };
 }
 
-export function toScheduleInput(v: ScheduleFormValues): ScheduleInput {
+function resolveTimeLimits(v: ScheduleFormValues, original?: Schedule["spec"]) {
+  return {
+    start_at: fromLocalInput(v.start_at, original?.start_at),
+    end_at: fromLocalInput(v.end_at, original?.end_at),
+  };
+}
+
+export function toScheduleInput(v: ScheduleFormValues, original?: Schedule["spec"]): ScheduleInput {
   const input = parseJsonInput(v.input);
   const tags = parseTags(v.tags);
   const blank = (x: string) => x.trim() || undefined;
@@ -100,8 +104,7 @@ export function toScheduleInput(v: ScheduleFormValues): ScheduleInput {
       interval: v.mode === "interval" ? v.interval.trim() : undefined,
       timezone: blank(v.timezone),
       jitter: blank(v.jitter),
-      start_at: fromLocalInput(v.start_at),
-      end_at: fromLocalInput(v.end_at),
+      ...resolveTimeLimits(v, original),
     },
     overlap: v.overlap,
     catchup_window: blank(v.catchup_window),
@@ -142,7 +145,13 @@ export function ScheduleForm({
   onSubmit: (input: ScheduleInput) => void;
   onCancel: () => void;
 }) {
-  const form = useForm<ScheduleFormValues>({ resolver: zodResolver(schema), defaultValues: defaultsFrom(initial) });
+  // Match the initial values captured by react-hook-form, not a later background refresh.
+  const [original] = useState(initial?.spec);
+  const resolver = useMemo(() => zodResolver(schema.refine((v) => {
+    const { start_at, end_at } = resolveTimeLimits(v, original);
+    return !start_at || !end_at || Date.parse(start_at) < Date.parse(end_at);
+  }, { path: ["end_at"], message: "End must be after start" })), [original]);
+  const form = useForm<ScheduleFormValues>({ resolver, defaultValues: defaultsFrom(initial) });
   const { register, control, handleSubmit, watch, formState } = form;
   const errors = formState.errors;
   const mode = watch("mode");
@@ -150,7 +159,7 @@ export function ScheduleForm({
   const zones = useMemo(timezones, []);
 
   return (
-    <form onSubmit={handleSubmit((v) => onSubmit(toScheduleInput(v)))} className="space-y-6" noValidate>
+    <form onSubmit={handleSubmit((v) => onSubmit(toScheduleInput(v, original)))} className="space-y-6" noValidate>
       <section className={fieldSectionClass}>
         <div>
           <h2 className="text-sm font-semibold">When it fires</h2>

@@ -81,7 +81,7 @@ Other routes: `GET .../schedules` (list), `GET .../schedules/{id}` (details, nex
 | `start_at` | No fires before this time. For an interval, the gap is counted from here. |
 | `end_at` | No fires after this time. |
 
-The web console shows start and end times in your local timezone, including seconds.
+The web console shows start and end times in your local timezone, including seconds. Leaving a time unchanged preserves its original instant, even when the clock goes back and that time occurs twice. For a new or changed ambiguous time the console uses the earlier occurrence. To explicitly select the later occurrence, use the API with a UTC timestamp or offset.
 
 Examples of cron:
 

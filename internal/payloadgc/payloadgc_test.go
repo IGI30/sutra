@@ -513,6 +513,31 @@ func TestSliceAndResumeDB(t *testing.T) {
 	}
 }
 
+// brokenBucket is a bucket the server may not read.
+type brokenBucket struct{}
+
+func (brokenBucket) Exists(context.Context, string) (bool, error) {
+	return false, errors.New("storage.objects.get denied")
+}
+
+// An object that cannot be checked is not reported as missing, and the result says why.
+func TestVerifyKeepsFirstErrorDB(t *testing.T) {
+	db := openTestDB(t)
+	ns := "verify-" + uuid.NewString()[:8]
+	object := pname(ns)
+	insertRun(t, db, ns, refBytes(object))
+	res, err := Verify(context.Background(), db, brokenBucket{}, ns, 4, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Refs != 1 || res.Errors != 1 || len(res.Missing) != 0 {
+		t.Fatalf("want 1 reference that could not be checked, got %+v", res)
+	}
+	if !strings.Contains(res.FirstError, object) || !strings.Contains(res.FirstError, "storage.objects.get denied") {
+		t.Fatalf("first error = %q, want the object and the reason", res.FirstError)
+	}
+}
+
 func TestIsPayloadName(t *testing.T) {
 	good := "payloads/acme/2026-12-08/0b0f8a7e-7a43-4a54-8f63-0f3c6e1d2b11"
 	for name, want := range map[string]bool{

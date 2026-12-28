@@ -49,7 +49,9 @@ func NewReplayerWithOptions(o ReplayerOptions) *Replayer {
 	return &Replayer{workflows: map[string]workflowDef{}, opts: o}
 }
 
-func (r *Replayer) addWorkflow(name string, def workflowDef) { r.workflows[name] = def }
+func (r *Replayer) addWorkflow(name string, def workflowDef) {
+	addDef(r.workflows, "workflow", name, def)
+}
 
 // Replay error kinds (ReplayError.Kind).
 const (

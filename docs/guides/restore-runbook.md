@@ -52,9 +52,9 @@ Set `SUTRA_PAYLOAD_GC=off` in the server settings and restart the server (or rol
 sutra verify-payloads -json
 ```
 
-For one namespace only, add `-ns NAME`. The command reads the source tables, checks that each big payload object exists in the bucket, and lists the missing ones by run. It exits with `1` if any object is missing, and `0` if none is.
+For one namespace only, add `-ns NAME`. The command reads the source tables, checks that each big payload object exists in the bucket, and lists the missing ones by run. It exits with `0` if every object is there, `1` if any is missing, and `2` if none is missing but some could not be checked, for example because the bucket cannot be read.
 
-Read the JSON output. Each missing object is listed with its run and the reference it belongs to.
+Read the JSON output. Each missing object is listed with its run and the reference it belongs to. If `Errors` is not `0`, `FirstError` says why the first object could not be checked. Fix the cause and run the command again.
 
 **4. Restore missing objects from soft delete.** For each missing object, list its deleted copies:
 

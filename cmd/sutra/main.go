@@ -66,10 +66,12 @@ func main() {
 	case "migrate":
 		err = migrate(ctx, cfg, log)
 	case "verify-payloads":
-		var missing bool
-		missing, err = verifyPayloads(ctx, cfg, verifyOpts)
-		if err == nil && missing {
-			os.Exit(1)
+		var res *payloadgc.VerifyResult
+		res, err = verifyPayloads(ctx, cfg, verifyOpts)
+		if err == nil {
+			if code := verifyExitCode(res); code != 0 {
+				os.Exit(code)
+			}
 		}
 	}
 	if err != nil {
@@ -131,19 +133,19 @@ func parseArgs(command string, args []string) (opts verifyOptions) {
 }
 
 // verifyPayloads checks that every stored payload reference has its GCS object
-// (docs/guides/restore-runbook.md). It only reads. Exit code 1 = some are missing.
-func verifyPayloads(ctx context.Context, cfg config.Config, opts verifyOptions) (missing bool, err error) {
+// (docs/guides/restore-runbook.md). It only reads.
+func verifyPayloads(ctx context.Context, cfg config.Config, opts verifyOptions) (*payloadgc.VerifyResult, error) {
 	if cfg.GCSBucket == "" {
-		return false, fmt.Errorf("SUTRA_GCS_BUCKET is not set: there are no payload objects to check")
+		return nil, fmt.Errorf("SUTRA_GCS_BUCKET is not set: there are no payload objects to check")
 	}
 	db, err := store.Open(ctx, cfg.DatabaseURL, int32(opts.concurrency+2), cfg.DBNamespaceLockMaxConns)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer db.Close()
 	payloads, err := payload.New(ctx, cfg.GCSBucket, cfg.PayloadInlineMax, cfg.PayloadMax)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	payloads.Compress = cfg.PayloadCompression == payload.CompressionZstd
 	defer payloads.Close()
@@ -153,17 +155,32 @@ func verifyPayloads(ctx context.Context, cfg config.Config, opts verifyOptions) 
 		}
 	})
 	if err != nil {
-		return false, err
+		return nil, err
+	}
+	if res.Errors > 0 {
+		fmt.Fprintf(os.Stderr, "%d objects could not be checked; the first error: %s\n", res.Errors, res.FirstError)
 	}
 	if opts.asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		return len(res.Missing) > 0, enc.Encode(res)
+		return res, enc.Encode(res)
 	}
 	for _, m := range res.Missing {
 		fmt.Printf("MISSING ns=%s workflow=%s run=%s at=%s object=%s\n", m.NS, m.WorkflowID, m.RunID, m.Where, m.Object)
 	}
 	fmt.Printf("checked %d references (%d objects) in %s: %d missing, %d could not be checked\n",
 		res.Refs, res.Objects, res.Duration.Round(time.Millisecond), len(res.Missing), res.Errors)
-	return len(res.Missing) > 0, nil
+	return res, nil
+}
+
+// verifyExitCode is the exit code for a finished check: 1 if objects are missing, 2 if
+// none are but some could not be checked, 0 if every reference resolves.
+func verifyExitCode(res *payloadgc.VerifyResult) int {
+	switch {
+	case len(res.Missing) > 0:
+		return 1
+	case res.Errors > 0:
+		return 2
+	}
+	return 0
 }

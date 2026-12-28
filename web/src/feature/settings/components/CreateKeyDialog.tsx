@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { copyText } from "@/lib/clipboard";
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ export function CreateKeyDialog({ open, onOpenChange, source }: { source: APIKey
   const [role, setRole] = useState<Role>("client");
   const [secret, setSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const keyInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -37,6 +40,7 @@ export function CreateKeyDialog({ open, onOpenChange, source }: { source: APIKey
       setExpiry("");
       setSecret(null);
       setCopied(false);
+      setCopyFailed(false);
       create.reset();
     } else {
       setSecret(null);
@@ -46,11 +50,12 @@ export function CreateKeyDialog({ open, onOpenChange, source }: { source: APIKey
 
   const copy = async () => {
     if (!secret) return;
-    try {
-      await navigator.clipboard.writeText(secret);
-      setCopied(true);
-    } catch {
-      /* clipboard blocked: the user can select the text */
+    const ok = await copyText(secret);
+    setCopied(ok);
+    setCopyFailed(!ok);
+    if (!ok) {
+      keyInput.current?.focus();
+      keyInput.current?.select();
     }
   };
 
@@ -73,12 +78,13 @@ export function CreateKeyDialog({ open, onOpenChange, source }: { source: APIKey
               <AlertDescription>Copy it now and store it somewhere safe, like your secret manager. Sutra keeps only a hash of it.</AlertDescription>
             </Alert>
             <div className="flex gap-2">
-              <Input readOnly value={secret} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="New API key" />
+              <Input ref={keyInput} readOnly value={secret} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="New API key" />
               <Button type="button" variant="outline" onClick={copy}>
                 {copied ? <Check className="text-success" /> : <Copy />}
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
+            {copyFailed && <p role="alert" className="text-sm text-destructive">Couldn't copy the key. Select the key text and copy it manually.</p>}
             <DialogFooter>
               <Button onClick={() => onOpenChange(false)}>{copied ? "Done" : "I saved it, close"}</Button>
             </DialogFooter>
