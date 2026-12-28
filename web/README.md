@@ -30,6 +30,9 @@ lucide-react + sonner + react-hook-form + zod.
 Vite forwards every `/sutra-con/api/...` request to `http://localhost:7233` unchanged. To point at
 another server, set `SUTRA_API_ORIGIN`, for example `SUTRA_API_ORIGIN=http://10.0.0.5:7233 npm run dev`.
 
+Clipboard access requires a secure browser context, such as HTTPS or localhost. If a copy
+button reports that access is blocked, select the displayed text and copy it manually.
+
 ## Build and how it is served
 
 ```

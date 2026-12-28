@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 
 export interface CopyableTextProps {
   text: string;
@@ -8,10 +9,9 @@ export interface CopyableTextProps {
 /** Truncated text with a hover tooltip showing the full value and click-to-copy. */
 export function CopyableText({ text, className = "" }: CopyableTextProps) {
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       toast.success("Copied to clipboard", { duration: 2000 });
-    } catch {
+    } else {
       toast.error("Couldn't copy to clipboard");
     }
   };
