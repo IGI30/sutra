@@ -336,7 +336,7 @@ Request (`SignalRequest`):
 |---|---|---|---|
 | `name` | string | yes | The signal name the workflow receives |
 | `payload` | any JSON | no | The value passed to `Receive` |
-| `request_id` | string | no | Same `request_id` on the same run = stored once |
+| `request_id` | string | no | Same `request_id` on the same run = stored once. Runs it continued from count too, if they closed in the last 10 minutes. See [Duplicate sends](../concepts/signals.md#duplicate-sends-request-id). |
 
 ```bash
 curl -s -X POST http://localhost:7233/api/v1/namespaces/default/workflows/order-42/signals \
