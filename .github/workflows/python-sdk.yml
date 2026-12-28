@@ -1,0 +1,31 @@
+name: Python SDK
+on:
+  push:
+    branches: [main]
+    paths: ['sdks/python/**', 'test/sdk-conformance/**', '.github/workflows/python-sdk.yml']
+  pull_request:
+    paths: ['sdks/python/**', 'test/sdk-conformance/**', '.github/workflows/python-sdk.yml']
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.15'] # The oldest and newest we support
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    defaults:
+      run:
+        working-directory: sdks/python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+      - run: uv sync --locked
+      - run: uv run --locked check.py

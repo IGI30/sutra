@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sutra-workflow"
+version = "0.1.0.dev0"
+description = "Experimental Python SDK for Sutra, a durable workflow engine built on PostgreSQL"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    # PyPI refuses any package with this line. Remove it for the first release (#276).
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/debrajrout/sutra"
+Issues = "https://github.com/debrajrout/sutra/issues/277"
+
+[dependency-groups]
+dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sutra_workflow"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E, F, W: mistakes and style. I: import order. UP: old syntax. B: likely bugs.
+# ASYNC: blocking calls in async code. RUF006: tasks that can vanish while running.
+select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "RUF006"]
+
+[tool.mypy]
+strict = true
+# The oldest Python we support, so newer features are caught on any machine.
+python_version = "3.11"
+files = ["src", "tests", "check.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]

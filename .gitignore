@@ -34,5 +34,10 @@ docs-site/public/*.png
 docs-site/public/*.svg
 !docs-site/public/sutra-mark.svg
 
-# Python cache
+# Python
 __pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+sdks/python/dist/
