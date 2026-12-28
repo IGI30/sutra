@@ -20,6 +20,7 @@ jobs:
             go.sum
             sdk/go.sum
             mcp/go.sum
+      - run: make lint
       - run: make test
       - run: go -C sdk test -race -tags=soak -run ^TestWorkerLifecycleSoak$ -count=1 -timeout=2m -v
       - run: go -C test/compare/temporal test ./...
@@ -46,7 +47,6 @@ jobs:
         timeout-minutes: 8
         run: |
           go -C mcp test -race ./...
-          go -C mcp vet ./...
           go -C mcp build -o /tmp/sutra-mcp ./cmd/sutra-mcp
           python3 mcp/test/smoke.py /tmp/sutra-mcp
           docker build -t sutra-mcp:beta5 ./mcp
