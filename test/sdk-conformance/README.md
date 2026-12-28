@@ -4,11 +4,11 @@ Every Sutra SDK must pass these tests, whatever language it's written in. They c
 
 You don't need a server or Docker. Each test gives your worker a task, as JSON, and says what it must send back. The rules behind them are on the [worker protocol](../../docs/reference/worker-protocol.md) page.
 
-These cases cover activities, timers, signals, saved values and code that changed. Retries, cancel, versions and child workflows come in [#256](https://github.com/debrajrout/sutra/issues/256).
+These cases cover activities, timers, signals, saved values, terminal activity failures after a retry, timer cancellation and code that changed. More cancellation, versions and child workflows come in [#256](https://github.com/debrajrout/sutra/issues/256).
 
 ## Run them in your SDK
 
-1. Write the [seven workflows](#the-workflows) below with your SDK.
+1. Write the [workflows](#the-workflows) below with your SDK.
 2. For each file in `cases/`, take the tasks one by one. Give `receive` to your worker, as if it came from the server.
 3. Compare what the worker wants to send with `complete` or `fail`.
 4. Do the same with `wrong/`. Those files have a mistake in them, and your runner must find it.
@@ -69,7 +69,7 @@ Every activity uses the workflow's own queue and no other options. An activity w
 ### Greet
 
 1. Run activity `Greet` with the workflow's input.
-2. Return its result.
+2. Return its result, or fail the workflow with the activity error. Server-owned retries do not reschedule the workflow call.
 
 ### Race
 
@@ -96,6 +96,13 @@ Every activity uses the workflow's own queue and no other options. An activity w
 3. If the signal won, receive it. The decision is its value. If the timer won, the decision is `"expired"`.
 4. Run activity `Record` with the decision, and return its result. Don't cancel the timer.
 
+### CancelTimer
+
+1. Start a timer of 2 seconds in a cancellable scope.
+2. Wait for a signal named `stop` outside that scope.
+3. Cancel the scope. If the timer is already closed, do not send a cancel command.
+4. Wait for a signal named `end`, then return `"done"`. On replay, the cancel must occur in the same round as it did originally.
+
 ### Collect
 
 1. Sleep for 90 seconds.
@@ -107,6 +114,12 @@ Every activity uses the workflow's own queue and no other options. An activity w
 1. Save a local value named `pick`. The code that makes it returns `7`.
 2. Run activity `Use` with the saved value, and wait for it.
 3. Return the saved value.
+
+## Recorded cancellation and activity failures
+
+The two `cancel-timer*` cases and `activity-retried-then-failed` come from a local Sutra server with PostgreSQL. For the timers, send `stop` either before or after the two seconds elapse, poll and complete the task, then send `end`. For the activity, fail attempt one with a retryable error, send `note` while attempt two is running, then fail that attempt with a non-retryable error. The server accepted the Go worker's replies.
+
+`changed-cancel-round` uses the final poll from a separate run of older code that canceled *before* waiting for `stop`. The current `CancelTimer` must fail replay. No journal field was edited to manufacture the mismatch.
 
 ## Add a case
 
