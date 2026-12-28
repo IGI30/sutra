@@ -805,7 +805,10 @@ func (w *Worker) runActivityTask(t *api.ActivityTask) {
 	}
 
 	finished := w.watchOverdue(ctx.Done(), &w.overdueActs, "activity "+t.Name)
-	out, err := safeRun(ctx, def, t.Input)
+	out, err := safeRun(ctx, def, t.Input, func(r any, stack []byte) {
+		w.log.Error("activity panicked", "activity", t.Name, "workflow_id", t.WorkflowID, "run_id", t.RunID,
+			"attempt", t.Attempt, "panic", fmt.Sprint(r), "stack", string(stack))
+	})
 	finished()
 	shutdownCanceled := err != nil && w.actCtx.Err() != nil
 	lostLease := errors.Is(context.Cause(ctx), errLeaseLost)
@@ -921,10 +924,16 @@ func (w *Worker) sendLastHeartbeat(ctx context.Context, t *api.ActivityTask, s *
 	return err
 }
 
-func safeRun(ctx context.Context, def activityDef, input json.RawMessage) (out json.RawMessage, err error) {
+// safeRun runs an activity and turns its panic into a failure of type Panic. The failure
+// keeps only the short message, as the stack can be long; onPanic, when set, gets the
+// panic value and the stack to log it.
+func safeRun(ctx context.Context, def activityDef, input json.RawMessage, onPanic func(r any, stack []byte)) (out json.RawMessage, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &api.Error{Type: "Panic", Message: fmt.Sprint(r)}
+			if onPanic != nil {
+				onPanic(r, debug.Stack())
+			}
 		}
 	}()
 	return def.run(ctx, input)
