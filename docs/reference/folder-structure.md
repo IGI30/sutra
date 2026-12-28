@@ -3,7 +3,7 @@
 Sutra follows the common Go project layout (`cmd/`, `internal/`, public packages at the top) plus a React console in `web/`.
 
 **The rule of thumb:**
-- Code other projects import goes in `sdk/`.
+- Code other projects import goes in `sdk/` (Go) or `sdks/` (other languages).
 - Code only Sutra uses goes in `internal/`. Go blocks other modules from importing it.
 - Everything runnable starts in `cmd/`.
 
@@ -44,6 +44,9 @@ sutra/
 │   ├── cmd/
 │   │   └── sutra-history/    Downloads replay histories to a folder (see the replay testing guide)
 │   └── sutratest/            Planned test kit for apps, empty today
+│
+├── sdks/
+│   └── python/               Python SDK, experimental and still empty (see its README)
 │
 ├── mcp/                      Optional MCP server for editors, its own module
 │   └── cmd/
@@ -100,7 +103,8 @@ The repository holds four Go modules. `go test ./...` in one of them does not to
 |---|---|
 | A new HTTP endpoint | handler in `internal/api/`, logic in `internal/engine/`, SQL in `internal/store/` |
 | A new MCP tool | `mcp/cmd/sutra-mcp/` |
-| A new SDK feature | `sdk/` |
+| A new Go SDK feature | `sdk/` |
+| Python SDK code | `sdks/python/` |
 | A table or column | a new numbered file in `migrations/` (never edit an old one) |
 | A new background loop | its own package under `internal/` |
 | A new run event | a constant in `sdk/api/diagnostics.go`, and `tx.AddEvent` in the code that makes the change (same transaction) |
