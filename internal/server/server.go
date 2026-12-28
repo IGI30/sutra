@@ -96,7 +96,13 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	// The database may be briefly unavailable at start (e.g. a Cloud SQL failover while
 	// pods roll). Keep trying for a while instead of exiting, so Kubernetes does not
 	// put the pod into a growing restart back-off. /healthz keeps answering meanwhile.
-	if err := retryStartup(ctx, log, cfg.StartupDBWait, func() error { _, err := db.MigrateWith(ctx, store.MigrateOptions{Log: log}); return err }); err != nil {
+	if err := retryStartup(ctx, log, cfg.StartupDBWait, func() error {
+		applied, err := db.MigrateWith(ctx, store.MigrateOptions{Log: log})
+		if err == nil && len(applied) > 0 {
+			log.Info("migrations applied", "count", len(applied), "versions", applied)
+		}
+		return err
+	}); err != nil {
 		stopHTTP()
 		return err
 	}

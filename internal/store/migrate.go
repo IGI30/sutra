@@ -35,7 +35,7 @@ type MigrateOptions struct {
 	LockTimeout time.Duration // per attempt; 0 = DefaultMigrationLockTimeout
 	Attempts    int           // per migration; 0 = DefaultMigrationAttempts
 	Backoff     time.Duration // first wait between attempts (doubles, capped at 30s); 0 = 1s
-	Log         *slog.Logger  // optional: logs each retry
+	Log         *slog.Logger  // optional: logs each migration, each retry and a wait for another server
 }
 
 const (
@@ -64,13 +64,16 @@ func (db *DB) migrateFrom(ctx context.Context, files fs.FS, o MigrateOptions) ([
 	if o.Backoff <= 0 {
 		o.Backoff = time.Second
 	}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
 	conn, err := db.Pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Release()
 
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrateLockID); err != nil {
+	if err := takeMigrationLock(ctx, conn, o.Log); err != nil {
 		return nil, fmt.Errorf("take migration lock: %w", err)
 	}
 	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, migrateLockID) //nolint:errcheck
@@ -100,6 +103,8 @@ func (db *DB) migrateFrom(ctx context.Context, files fs.FS, o MigrateOptions) ([
 		if err != nil {
 			return applied, err
 		}
+		o.Log.Info("migration started", "migration", name)
+		start := time.Now()
 		if strings.HasPrefix(string(body), noTransaction) {
 			if err := applyWithoutTransaction(ctx, conn, name, string(body)); err != nil {
 				return applied, err
@@ -107,15 +112,25 @@ func (db *DB) migrateFrom(ctx context.Context, files fs.FS, o MigrateOptions) ([
 			if _, err := conn.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, version); err != nil {
 				return applied, err
 			}
-			applied = append(applied, version)
-			continue
-		}
-		if err := applyInTransaction(ctx, conn, name, version, string(body), o); err != nil {
+		} else if err := applyInTransaction(ctx, conn, name, version, string(body), o); err != nil {
 			return applied, err
 		}
+		o.Log.Info("migration finished", "migration", name, "took", time.Since(start).Round(time.Millisecond).String())
 		applied = append(applied, version)
 	}
 	return applied, nil
+}
+
+// takeMigrationLock waits until no other process migrates. It says so first when it has to wait,
+// because that can take as long as the other server's migrations.
+func takeMigrationLock(ctx context.Context, conn *pgxpool.Conn, log *slog.Logger) error {
+	var taken bool
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrateLockID).Scan(&taken); err != nil || taken {
+		return err
+	}
+	log.Info("another server is running migrations; waiting for it to finish")
+	_, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrateLockID)
+	return err
 }
 
 // applyInTransaction runs one migration in a transaction with lock_timeout, retrying
@@ -130,10 +145,8 @@ func applyInTransaction(ctx context.Context, conn *pgxpool.Conn, name, version, 
 		if !lockRetryable(err) || attempt >= o.Attempts {
 			return fmt.Errorf("migration %s (attempt %d of %d): %w", name, attempt, o.Attempts, err)
 		}
-		if o.Log != nil {
-			o.Log.Warn("migration waited too long for a table lock; retrying (writers were not held up longer than the lock timeout)",
-				"migration", name, "attempt", attempt, "lock_timeout", o.LockTimeout, "retry_in", wait, "error", err)
-		}
+		o.Log.Warn("migration waited too long for a table lock; retrying (writers were not held up longer than the lock timeout)",
+			"migration", name, "attempt", attempt, "lock_timeout", o.LockTimeout, "retry_in", wait, "error", err)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
