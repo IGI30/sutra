@@ -4,6 +4,7 @@
 
 - The Go SDK worker now logs an error line when an activity panics, with the activity name, workflow ID, run ID, attempt and the stack. Before this, the log said nothing and only the short `Panic` message reached the server. The failure sent to the server stays short and has no stack.
 - Console copy buttons now report blocked clipboard access. If copying a new API key fails, the console selects the key and explains how to copy it manually.
+- Documentation now distinguishes metadata-only viewer keys and scoped custom roles from roles that can read full workflow data. No access rules changed.
 - Go workers now report rejected activity results immediately instead of waiting for a timeout. An oversized result (413) fails with `ActivityResultTooLarge` without retrying the activity. A bad request (400) fails with `ActivityResultRejected` and follows the retry policy. Rebuild workers to pick up the fix.
 - The Runs tab and the timeline of an open workflow now refresh their child workflows every five seconds, like the rest of the page. Before this, a finished child could stay "Running" and a new child was missing until you pressed Refresh. The list of children no longer reads their inputs and results from the database.
 - Backfill times that daylight saving skips, such as 02:30 on 8 March 2026 in `America/New_York`, now move to just after the gap in the console. Before this, zones behind UTC moved them one hour earlier, which could add a run to the backfill.
