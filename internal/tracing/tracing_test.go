@@ -1,8 +1,11 @@
 package tracing
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"os"
 	"strings"
 	"testing"
 
@@ -42,5 +45,35 @@ func TestSetErrorTruncates(t *testing.T) {
 	s := rec.Ended()[0]
 	if len(s.Status().Description) > 260 {
 		t.Fatalf("status %d bytes", len(s.Status().Description))
+	}
+}
+
+// A value the server cannot use keeps every trace, and one warning says so.
+func TestSampleRatio(t *testing.T) {
+	for _, c := range []struct {
+		arg   string
+		ratio float64
+		warns bool
+	}{
+		{"", 1, false}, {"0", 0, false}, {"0.05", 0.05, false}, {"1", 1, false},
+		{"5", 1, true}, {"-1", 1, true}, {"5%", 1, true}, {"NaN", 1, true},
+	} {
+		t.Run(c.arg, func(t *testing.T) {
+			t.Setenv("OTEL_TRACES_SAMPLER_ARG", c.arg)
+			if c.arg == "" {
+				os.Unsetenv("OTEL_TRACES_SAMPLER_ARG") // t.Setenv restores it afterwards
+			}
+			var out bytes.Buffer
+			if got := SampleRatio(slog.New(slog.NewTextHandler(&out, nil))); got != c.ratio {
+				t.Errorf("ratio %v, want %v", got, c.ratio)
+			}
+			warnings := strings.Count(out.String(), "level=WARN")
+			if c.warns && (warnings != 1 || !strings.Contains(out.String(), "OTEL_TRACES_SAMPLER_ARG") || !strings.Contains(out.String(), "value="+c.arg)) {
+				t.Errorf("want one warning with the variable and %q, got %q", c.arg, out.String())
+			}
+			if !c.warns && out.Len() != 0 {
+				t.Errorf("unexpected log: %q", out.String())
+			}
+		})
 	}
 }

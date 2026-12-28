@@ -33,6 +33,7 @@
 - Two `PATCH` requests for the same queue at the same moment now both take effect, for example a pause and a new `max_rate`. Before this, the second one could undo the first although both got `200`.
 - The Go SDK's `NewClient` now returns an error when the server URL is not an `http` or `https` URL with a host, such as `localhost:7233`. Before this, the first call retried for the whole `RetryFor` before it failed. A trailing slash is now removed.
 - The Go SDK's `WorkflowRun.Get` now follows a run that continued as new to the run that continued it. Before this it moved to the newest run with the same workflow ID, so it could return the result of an unrelated later run. If the next run is archived or not among the newest 200 runs, `Get` returns an error.
+- The server now logs a warning when `OTEL_TRACES_SAMPLER_ARG` is not a number from 0 to 1, such as `5` or `5%`. It still keeps every trace then. The "tracing on" log line shows the ratio in use.
 - Storage over time now counts the full gap when `SUTRA_STORAGE_INTERVAL` is longer than 2 hours.
 - Workflow code that waits with the wrong context, such as the outer one inside `sutra.Go`, now fails the workflow task with a message that says so. Before this, the worker hung: the task kept its slot, `Worker.Stop` never returned and the run showed no error.
 - The console dialog that shows a new API key no longer closes on Escape. The key is shown only once, so use the close icon or button.
