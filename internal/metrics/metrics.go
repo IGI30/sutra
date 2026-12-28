@@ -94,7 +94,7 @@ var (
 	PayloadGCMode = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "sutra_payload_gc_mode", Help: "The payload cleanup mode in effect on this replica (1 for the active mode: off, dry-run, on)."}, []string{"mode"})
 	PayloadSoftDeleteRetention = promauto.NewGauge(prometheus.GaugeOpts{
-		Name: "sutra_payload_bucket_soft_delete_retention_seconds", Help: "The payload bucket's soft-delete retention, read at startup (-1 = could not be read)."})
+		Name: "sutra_payload_bucket_soft_delete_retention_seconds", Help: "The payload bucket's soft-delete retention, read at startup and hourly (-1 = could not be read)."})
 	PayloadSoftDeleteShort = promauto.NewGauge(prometheus.GaugeOpts{
 		Name: "sutra_payload_bucket_soft_delete_short", Help: "1 if the payload bucket's soft-delete retention is shorter than SUTRA_PITR_WINDOW (or unknown), so objects deleted after a restore point may be gone for good."})
 	NamespaceOpenRunsDrift = promauto.NewGaugeVec(prometheus.GaugeOpts{
