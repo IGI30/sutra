@@ -16,6 +16,7 @@
 - The Workflows page now shows only the last value entered for each tag key, matching the filter used for search and bulk actions.
 - `sutra verify-payloads` now exits with `2`, not `0`, when no object is missing but some could not be checked, for example because the bucket cannot be read. It also shows the first error. Exit code `1` still means missing objects.
 - Console schedule editing preserves seconds in start and end times, and leaves unchanged limits at their original instants when clocks go back.
+- Editing a schedule in the console no longer loses what you typed when a background refresh fails. The edit page also stops refreshing when you return to its window.
 - `sutra server`, `migrate` and `verify-payloads` check their arguments before reading any settings. `-h` and `--help` show help, and an unknown flag or extra argument exits with code `2`. Before this, `sutra migrate --help` applied the pending migrations.
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.
 - The Go SDK now sends unsent heartbeat progress before it reports a failed activity attempt or releases it at shutdown, so the next attempt repeats less work. Rebuild workers to get this.
