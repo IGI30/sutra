@@ -215,7 +215,7 @@ Tests: [`TestRecoveredMismatchStillRejectsTask`](../../sdk/replay_safety_test.go
 ### Signals
 
 - A signal becomes visible by the same `seen_task` rule as a step.
-- When the code receives a signal by name, give it the visible signal with that name and the lowest `id`.
+- When the code receives a signal by name, give it the visible signal with that name and the lowest `id`. A signal with a lower `id` can become visible later than one that is still waiting, and it then goes first.
 - Then take a step number. If the step is already in the journal, its `signal_id` must match, and the value is the step's `output`. If it's new, send `consume_signal` with the `signal_id`.
 - Leave signals nobody has received. They stay for later, and move to the next run on continue-as-new.
 - `sutra.cancel` isn't a normal signal. Never consume it. It asks the whole workflow to cancel.
@@ -312,7 +312,7 @@ Tests: [`TestStageOldServerFallsBack`](../../sdk/staging_test.go) and [`TestComp
 - Rename an activity while a run is waiting. The run must stop with `NonDeterminism`, and finish after you change the name back.
 - Pause it for longer than its lease, then let it continue. Its late result must be dropped.
 
-Shared tests that any SDK can run are being built in [#35](https://github.com/debrajrout/sutra/issues/35).
+Before these, run the [shared SDK tests](../../test/sdk-conformance/README.md). They are JSON files with the task a worker gets and the commands it must send, so they need no server.
 
 ## See also
 

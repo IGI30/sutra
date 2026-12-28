@@ -441,7 +441,7 @@ Command kinds (the SDK sends these):
 - `start_child`: start a child workflow (`seq`, `name` = its type, `input`, `child` options). `child.workflow_id` is required. Optional: `queue` (default: the parent's), `parent_close_policy` (`TERMINATE` by default, `REQUEST_CANCEL` or `ABANDON`), `tags`, `execution_timeout` and `run_timeout`.
 - `cancel_child`: ask a child to cancel (`seq`).
 - `record_local`: save a local step (`seq`, `name`, `output` or `error`).
-- `consume_signal`: mark a signal as received (`seq`, `signal_id`).
+- `consume_signal`: mark a signal as received (`seq`, `signal_id`). A `name` is allowed but ignored: the server uses the signal's own name.
 - `complete_workflow`: end the run as `COMPLETED` (`output`).
 - `fail_workflow`: end the run as `FAILED` (`error`).
 - `cancel_workflow`: end the run as `CANCELED` (`error`). Sent when the workflow returns the canceled error after a cancel request.
