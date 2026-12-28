@@ -235,6 +235,10 @@
 "Why the replay checker compares step inputs",
 "The design decision to compare recorded step inputs when replaying Go workflow histories against new code."
 ],
+"decisions/0012-language-sdks.md": [
+"Why Python is the next Sutra SDK",
+"The design decision to build a Python SDK first, then TypeScript, with one written protocol and shared tests."
+],
 "guides/how-sutra-works.md": [
 "How Sutra works: durable workflows explained",
 "See how a durable workflow survives a crash. Kill a worker in an interactive demo, then learn about replay, leases and what Sutra promises."

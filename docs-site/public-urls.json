@@ -37,6 +37,7 @@
 "decisions/0009-sticky-workers/",
 "decisions/0010-opentelemetry-tracing-off-by-default/",
 "decisions/0011-replay-checker-compares-inputs/",
+"decisions/0012-language-sdks/",
 "guides/getting-started/",
 "guides/moving-from-temporal/",
 "guides/operating/",

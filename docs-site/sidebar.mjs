@@ -95,6 +95,7 @@ export default [
       ['Sticky workers', 'decisions/0009-sticky-workers'],
       ['Tracing off by default', 'decisions/0010-opentelemetry-tracing-off-by-default'],
       ['Replay input checks', 'decisions/0011-replay-checker-compares-inputs'],
+      ['Language SDKs', 'decisions/0012-language-sdks'],
     ]) },
   ] },
 ];
