@@ -12,6 +12,7 @@
 - Fixed the Usage chart axis so action counts use whole-number steps, and numbers that round to a million show `1M` instead of `1000k`.
 - The two archive alerts stay quiet when no GCS bucket is configured. Upgrade the servers before loading the updated rules, which use the new `sutra_archiver_enabled` gauge.
 - The Workflows page now shows only the last value entered for each tag key, matching the filter used for search and bulk actions.
+- `sutra verify-payloads` now exits with `2`, not `0`, when no object is missing but some could not be checked, for example because the bucket cannot be read. It also shows the first error. Exit code `1` still means missing objects.
 - Console schedule editing preserves seconds in start and end times.
 - `sutra server`, `migrate` and `verify-payloads` check their arguments before reading any settings. `-h` and `--help` show help, and an unknown flag or extra argument exits with code `2`. Before this, `sutra migrate --help` applied the pending migrations.
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.

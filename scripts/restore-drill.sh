@@ -50,8 +50,9 @@ $SUTRA_BIN verify-payloads "${args[@]}" >"$out"
 code=$?
 set -e
 # Objects that could not be checked (bucket errors) are not "missing", but the drill
-# has not proved anything about them: fail.
-if [ $code -eq 0 ] && ! grep -q '"Errors": 0' "$out"; then
+# has not proved anything about them: fail. This reads the report, because "go run"
+# turns every failure into exit code 1.
+if grep -q '"Missing": null' "$out" && ! grep -q '"Errors": 0' "$out"; then
   echo "restore-drill: some objects could not be checked (bucket errors); see $out and run again" >&2
   exit 2
 fi
