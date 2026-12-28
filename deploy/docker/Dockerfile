@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM source AS example
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -o /out/hello ./examples/hello
 
-FROM alpine:3.21 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk upgrade --no-cache
 
 FROM runtime AS hello
