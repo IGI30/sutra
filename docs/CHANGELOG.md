@@ -22,6 +22,7 @@
 - `sutra-history -diff` accepts `-ignore-inputs` after both filenames and reports unreadable or invalid files with exit code `2`, so scripts can reserve `1` for differences.
 - The Go SDK now sends unsent heartbeat progress before it reports a failed activity attempt or releases it at shutdown, so the next attempt repeats less work. Rebuild workers to get this.
 - `sutra help`, `-h` and `--help` now list commands without database settings. Unknown commands show an error and the same help.
+- The server now logs a warning at start for each `SUTRA_*` variable it does not know, such as `SUTRA_STICKEY`, and suggests the closest real name. It still starts, and values are never logged.
 - Fixed lost context when an activity, `sutra.Run` or a workflow wraps a `sutra.Error`. The type and retry setting are kept, and the message is now the full wrapped text. A wrapped cancellation returned by `sutra.Run` is a new value, so `err == sutra.ErrCanceled` and `errors.Is(err, sutra.ErrCanceled)` are false for it. To detect it, use `sutra.IsCanceled`. Rebuild workers with the updated Go SDK to get the fix.
 - `Authorization: bearer <key>` now works in any letter case, and a `401` reply names the scheme in `WWW-Authenticate`. Before this, a lowercase `bearer` got "missing API key".
 - The server now stops with a config error for a zero or negative poll timeout, workflow task lease, or timer, reaper, scheduler, archive or metrics interval, and for a `SUTRA_LOG_LEVEL` other than `debug`, `info`, `warn` or `error` (any letter case). Check these settings before upgrading.
