@@ -165,7 +165,7 @@ See [Health and supervision](../concepts/health-and-supervision.md).
 | `sutra_payload_gc_last_pass_timestamp_seconds` | gauge | none | When the last pass finished (Unix time) |
 | `sutra_payload_gc_backfill_done` | gauge | none | `1` when the reference backfill is done. Nothing is deleted before that. |
 | `sutra_payload_gc_mode` | gauge | `mode` | The mode in use (`off`, `dry-run` or `on`) |
-| `sutra_payload_bucket_soft_delete_retention_seconds` | gauge | none | The bucket's soft-delete retention, read at startup. `-1` if it could not be read. |
+| `sutra_payload_bucket_soft_delete_retention_seconds` | gauge | none | The bucket's soft-delete retention, read at startup and hourly. `-1` if it could not be read. |
 | `sutra_payload_bucket_soft_delete_short` | gauge | none | `1` if the retention is shorter than `SUTRA_PITR_WINDOW`, or cannot be read. Restores may then miss deleted files. |
 
 See [Restore runbook](../guides/restore-runbook.md).

@@ -182,12 +182,16 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	bgCtx, stopBG := context.WithCancel(context.Background())
 	gc := &payloadgc.Job{DB: db, Objects: payloads, Log: log, Config: payloadgc.Config{Mode: cfg.PayloadGC, Grace: cfg.PayloadGCGrace,
 		Interval: cfg.PayloadGCInterval, Slice: cfg.PayloadGCSlice, Page: cfg.PayloadGCPage, PITRWindow: cfg.PITRWindow}}
+	var wg sync.WaitGroup
 	if !payloads.HasBucket() {
 		gc.Config.Mode = payloadgc.ModeOff // no bucket, nothing to clean
 	} else {
-		safego.Go("soft-delete-check", func() { payloadgc.CheckSoftDelete(bgCtx, payloads, cfg.PITRWindow, log) })
+		wg.Add(1)
+		safego.Go("soft-delete-check", func() {
+			defer wg.Done()
+			payloadgc.WatchSoftDelete(bgCtx, payloads, cfg.PITRWindow, log)
+		})
 	}
-	var wg sync.WaitGroup
 	if cfg.BatchNotify {
 		sup.Go(bgCtx, &wg, supervisor.Spec{Name: "task-notifier", Run: func(c context.Context) { db.RunNotifier(c, log) }})
 	}
