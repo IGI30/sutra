@@ -71,6 +71,14 @@ If the log says `background loops did not stop in time`, a loop ignored shutdown
 
 ## Alerts and what to do
 
+### SutraDatabaseMetricsStale (warning)
+
+The server in the alert is still being scraped, but its database gauges are old or have never refreshed.
+
+1. Check that server's logs for `metrics collect failed` and check its connection to Postgres.
+2. Check whether `sutra_db_metrics_refresh_failures_total` is increasing. Compare queue depths across replicas before acting on a backlog alert.
+3. Confirm that `sutra_db_metrics_last_success_timestamp_seconds` advances again. The 60-second threshold allows four default refresh intervals. Adjust the rule if you increase `SUTRA_METRICS_INTERVAL`.
+
 ### SutraQueueHasNoWorkers (critical)
 
 Tasks are waiting, but no worker is polling that queue.
