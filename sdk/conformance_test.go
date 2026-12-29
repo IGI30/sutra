@@ -74,6 +74,14 @@ var conformanceWorkflows = map[string]workflowDef{
 			Select(ctx)
 		return ExecuteActivity[string](ctx, "Record", decision, ActivityOptions{}).Get(ctx)
 	}),
+	"CancelTimer": def(func(ctx Context, _ any) (string, error) {
+		scoped, cancel := WithCancel(ctx)
+		NewTimer(scoped, 2*time.Second)
+		GetSignalChannel(ctx, "stop").Receive(ctx, nil)
+		cancel()
+		GetSignalChannel(ctx, "end").Receive(ctx, nil)
+		return "done", nil
+	}),
 	"Collect": def(func(ctx Context, _ any) ([]any, error) {
 		if err := Sleep(ctx, 90*time.Second); err != nil {
 			return nil, err
@@ -153,6 +161,20 @@ func TestConformanceCasesAreConsistent(t *testing.T) {
 	}
 }
 
+// A replay fixture must preserve the round in which an earlier task canceled a step.
+func TestConformanceCancelRoundConsistency(t *testing.T) {
+	step := api.Step{Seq: 1, Kind: api.KindTimer, Name: "timer", Status: api.StepCanceled, ScheduledTask: 1, CancelTask: 2}
+	saved := api.HistoryDocument{Steps: []api.Step{step}}
+	for _, round := range []int{2, 0, 1} {
+		got := step
+		got.CancelTask = round
+		err := follows(saved, api.WorkflowTask{Steps: []api.Step{got}})
+		if (err == nil) != (round == step.CancelTask) {
+			t.Errorf("cancel round %d: want acceptance only for %d, got %v", round, step.CancelTask, err)
+		}
+	}
+}
+
 // follows checks that got has what the server saved, plus new results and signals.
 func follows(saved api.HistoryDocument, got api.WorkflowTask) error {
 	if len(got.Steps) != len(saved.Steps) {
@@ -161,7 +183,7 @@ func follows(saved api.HistoryDocument, got api.WorkflowTask) error {
 	for i, was := range saved.Steps {
 		is := got.Steps[i]
 		if is.Seq != was.Seq || is.Kind != was.Kind || is.Name != was.Name || is.SignalID != was.SignalID ||
-			is.ScheduledTask != was.ScheduledTask || is.SeenTask != was.SeenTask ||
+			is.ScheduledTask != was.ScheduledTask || is.SeenTask != was.SeenTask || is.CancelTask != was.CancelTask ||
 			api.StepClosed(was.Status) && (is.Status != was.Status || !bytes.Equal(is.Output, was.Output)) {
 			return fmt.Errorf("step %d is %+v, want %+v", was.Seq, is, was)
 		}
