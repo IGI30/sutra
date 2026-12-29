@@ -79,7 +79,7 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
   const archived = useArchivedRuns(workflowId, missing || tab === "archived");
 
   if (runQuery.isLoading) return <DetailPageSkeleton cards={2} />;
-  if (runQuery.isError || !run) {
+  if (missing || !run) {
     return missing ? (
       <Card>
         <CardContent className="pt-6">
@@ -109,6 +109,7 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
 
   return (
     <div className="space-y-6">
+      {runQuery.isError && runQuery.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={runQuery.error} onRetry={() => runQuery.refetch()} />}
       <RunHeader key={run.run_id} run={run} refreshing={runQuery.isFetching || payload.isFetching} onRefresh={() => {
         void runQuery.refetch();
         void summary.refetch();
@@ -120,6 +121,7 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         if (tab === "runs") { void runs.refetch(); void children.refetch(); }
       }} />
 
+      {summary.isError && summary.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={summary.error} onRetry={() => summary.refetch()} />}
       {run.blocked && <BlockedBanner run={run} />}
       {!run.blocked && run.task_error && isOpen(run.status) && (
         <Alert variant="warning">
@@ -175,9 +177,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
             <Segmented label="Timeline layout" value={timelineLayout} onChange={setLayout}
               options={[{ value: "list", label: "List", icon: List }, { value: "axis", label: "Time axis", icon: GanttChart }]} />
           </div>
+          {history.isError && history.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={history.error} onRetry={() => history.refetch()} />}
           {history.isLoading ? (
             <TableSkeleton rows={4} />
-          ) : history.isError ? (
+          ) : history.isError && history.data === undefined ? (
             <ErrorCard title="The timeline couldn't be loaded" error={history.error} onRetry={() => history.refetch()} />
           ) : steps.length === 0 ? (
             <EmptyState icon={<Waypoints />} title="No steps yet" description="Steps appear here as the workflow schedules activities, timers, signals and child workflows." />
@@ -191,9 +194,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         </TabsContent>
 
         <TabsContent value="pending" className="mt-4">
+          {pending.isError && pending.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={pending.error} onRetry={() => pending.refetch()} />}
           {pending.isLoading ? (
             <TableSkeleton rows={3} />
-          ) : pending.isError ? (
+          ) : pending.isError && pending.data === undefined ? (
             <ErrorCard title="Pending activities couldn't be loaded" error={pending.error} onRetry={() => pending.refetch()} />
           ) : (
             <PendingActivities key={run.run_id} items={pending.data ?? []} stepLink={stepLink} closed={!live} />
@@ -234,9 +238,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         </TabsContent>
 
         <TabsContent value="signals" className="mt-4">
+          {signals.isError && signals.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={signals.error} onRetry={() => signals.refetch()} />}
           {signals.isLoading ? (
             <TableSkeleton rows={3} />
-          ) : signals.isError ? (
+          ) : signals.isError && signals.data === undefined ? (
             <ErrorCard title="Signals couldn't be loaded" error={signals.error} onRetry={() => signals.refetch()} />
           ) : (signals.data ?? []).length === 0 ? (
             <EmptyState icon={<Mail />} title="No signals" description="No signals have been sent to this run." />
@@ -249,9 +254,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
 
         <TabsContent value="runs" className="mt-4 space-y-6">
           <TabSection title="Runs of this workflow ID" hint="Every run that used this ID, for example a continue-as-new chain or a re-run.">
+            {runs.isError && runs.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={runs.error} onRetry={() => runs.refetch()} />}
             {runs.isLoading ? (
               <TableSkeleton rows={2} />
-            ) : runs.isError ? (
+            ) : runs.isError && runs.data === undefined ? (
               <ErrorCard title="Runs couldn't be loaded" error={runs.error} onRetry={() => runs.refetch()} />
             ) : (
               <Card className="overflow-hidden">
@@ -260,9 +266,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
             )}
           </TabSection>
           <TabSection title="Child workflows" hint="Workflows this run started.">
+            {children.isError && children.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={children.error} onRetry={() => children.refetch()} />}
             {children.isLoading ? (
               <TableSkeleton rows={2} />
-            ) : children.isError ? (
+            ) : children.isError && children.data === undefined ? (
               <ErrorCard title="Child workflows couldn't be loaded" error={children.error} onRetry={() => children.refetch()} />
             ) : (children.data ?? []).length === 0 ? (
               <EmptyState title="No child workflows" description="This run did not start any child workflows." />
@@ -275,9 +282,10 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
         </TabsContent>
 
         <TabsContent value="archived" className="mt-4">
+          {archived.isError && archived.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={archived.error} onRetry={() => archived.refetch()} />}
           {archived.isLoading ? (
             <TableSkeleton rows={2} />
-          ) : archived.isError ? (
+          ) : archived.isError && archived.data === undefined ? (
             <ErrorCard title="Archived runs couldn't be loaded" error={archived.error} onRetry={() => archived.refetch()} />
           ) : (archived.data ?? []).length === 0 ? (
             <EmptyState title="No archived runs" description="Runs are archived and removed from the database once they pass the namespace's retention period." />
@@ -298,7 +306,7 @@ export function WorkflowDetailView({ workflowId, runId }: { workflowId: string; 
 
 /** One payload of the run: only this part waits or fails, the rest of the page stays. */
 function Payload({ name, query, children }: { name: PayloadView; query: ReturnType<typeof useRunPayload>; children: (run: Run) => ReactNode }) {
-  if (query.data) return children(query.data);
+  if (query.data) return <>{query.isError && <ErrorCard title="Refresh failed. Showing the last results." error={query.error} onRetry={() => query.refetch()} />}{children(query.data)}</>;
   if (query.isError) return <ErrorCard title={`The ${name} couldn't be loaded`} error={query.error} onRetry={() => query.refetch()} />;
   return (
     <div className="space-y-2" aria-label={`Loading ${name}`} aria-busy="true">

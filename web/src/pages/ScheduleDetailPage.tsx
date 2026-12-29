@@ -43,7 +43,7 @@ function ScheduleDetailPage() {
   }, [dialog, s?.note]);
 
   if (query.isLoading) return <DetailPageSkeleton cards={3} />;
-  if (query.isError || !s) {
+  if (!s) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return (
       <PageContainer width="wide">
@@ -70,6 +70,7 @@ function ScheduleDetailPage() {
 
   return (
     <PageContainer width="wide">
+      {query.isError && query.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={query.error} onRetry={() => query.refetch()} />}
       <DetailHeader
         pid="Schedule"
         title={<span className="break-all font-mono">{s.id}</span>}

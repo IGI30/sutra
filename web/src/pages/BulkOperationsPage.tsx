@@ -31,6 +31,7 @@ export default function BulkOperationsPage() {
   const next = q.data?.next;
   return (
     <PageContainer width="wide">
+      {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />}
       <PageHeader
         title="Bulk operations"
         description="Cancel, terminate or signal many runs at once. Start one from the Workflows page: select runs, or act on everything a search matches."

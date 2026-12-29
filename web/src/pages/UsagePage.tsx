@@ -85,6 +85,7 @@ export default function UsagePage() {
         <span className="text-xs text-muted-foreground">{customError ?? `${rangeLabel(range.from, range.to)} · UTC`}</span>
       </div>
 
+      {usage.isError && data && <ErrorCard title="Refresh failed. Showing the last results." error={usage.error} onRetry={() => usage.refetch()} />}
       {usage.isError && !data ? (
         <ErrorCard title="Usage couldn't be loaded" error={usage.error} onRetry={() => usage.refetch()} />
       ) : !data ? (

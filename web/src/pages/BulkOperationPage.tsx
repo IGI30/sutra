@@ -64,7 +64,7 @@ export default function BulkOperationPage() {
   const items = useBulkItems(id, { status: status === "all" ? undefined : status, cursor: cursors[page] || undefined, limit: size }, !!running);
 
   if (q.isLoading) return <DetailPageSkeleton cards={2} />;
-  if (q.isError || !op) {
+  if (!op) {
     const missing = q.error instanceof ApiError && q.error.status === 404;
     return (
       <PageContainer width="wide">
@@ -88,6 +88,7 @@ export default function BulkOperationPage() {
 
   return (
     <PageContainer width="wide">
+      {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />}
       <DetailHeader
         pid={`Bulk operation ${op.id}`}
         title={
@@ -207,6 +208,7 @@ export default function BulkOperationPage() {
           />
         }
       >
+        {items.isError && items.data && <ErrorCard title="Refresh failed. Showing the last results." error={items.error} onRetry={() => items.refetch()} />}
         {items.isError && !items.data ? (
           <div className="p-4">
             <ErrorCard title="Items couldn't be loaded" error={items.error} onRetry={() => items.refetch()} />

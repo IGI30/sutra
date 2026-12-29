@@ -189,9 +189,10 @@ export function EventHistory({
         </span>
       </div>
 
+      {mode !== "compact" && query.isError && query.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={query.error} onRetry={() => query.refetch()} />}
       {mode === "compact" ? (
         <CompactView run={run} steps={steps} pending={pending} stepLink={stepLink} />
-      ) : query.isError ? (
+      ) : query.isError && !data ? (
         <ErrorCard title="Events couldn't be loaded" error={query.error} onRetry={() => query.refetch()} />
       ) : !data ? (
         <TableSkeleton rows={6} />
@@ -501,7 +502,7 @@ export function StepEvents({
 }) {
   const q = useEvents(run.workflow_id, run.run_id, { seq, limit, order: "desc" }, isOpen(run.status));
   const [open, setOpen] = useState<Set<number>>(new Set());
-  if (q.isError) return <ErrorCard title="This step's events couldn't be loaded" error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && q.data === undefined) return <ErrorCard title="This step's events couldn't be loaded" error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <p role="status" className="text-xs text-muted-foreground">Loading this step's events…</p>;
   const events = q.data.events ?? [];
   const failures = events.filter((e) => e.type === "ActivityAttemptFailed");
@@ -509,6 +510,7 @@ export function StepEvents({
   const note = attemptsThinned(lastAttempt + 1, q.data.attempt_event_cap) ? thinnedAttemptsNote(q.data.attempt_event_cap) : null;
   return (
     <div className="rounded-lg border bg-card">
+      {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />}
       <p className="border-b px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         Step #{seq} events · newest first{q.data.next ? ` · latest ${limit}` : ""}
       </p>

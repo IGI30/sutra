@@ -198,11 +198,12 @@ export function StepThread({ steps, run, childRuns, pendingActivities, focusSeq 
 
 function StepDetail({ step: summary, run, childRun, pending }: { pending?: HistoryPendingActivity; step: Step; run: Run; childRun?: Run }) {
   const detail = useStep(run.workflow_id, run.run_id, summary.seq, isOpen(run.status));
-  if (detail.isError) return <ErrorCard title="Step details couldn’t be loaded" error={detail.error} onRetry={() => detail.refetch()} />;
+  if (detail.isError && detail.data === undefined) return <ErrorCard title="Step details couldn’t be loaded" error={detail.error} onRetry={() => detail.refetch()} />;
   if (!detail.data) return <p role="status" className="text-sm text-muted-foreground">Loading step details…</p>;
   const step = detail.data;
   return (
     <div className="space-y-4">
+      {detail.isError && detail.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={detail.error} onRetry={() => detail.refetch()} />}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {pending && <>
           <Stat label="Assigned worker" value={pending.worker || "Awaiting pickup"} full />

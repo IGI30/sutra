@@ -40,9 +40,10 @@ function SchedulesPage() {
           </Button>
         }
       />
+      {query.isError && query.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={query.error} onRetry={() => query.refetch()} />}
       {query.isLoading ? (
         <TableSkeleton rows={5} />
-      ) : query.isError ? (
+      ) : query.isError && query.data === undefined ? (
         <ErrorCard title="Schedules couldn't be loaded" error={query.error} onRetry={() => query.refetch()} />
       ) : (query.data ?? []).length === 0 ? (
         <EmptyState
