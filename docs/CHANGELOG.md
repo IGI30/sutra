@@ -2,6 +2,7 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
+- Two servers that start together during an upgrade no longer deadlock when a migration builds an index. Before this, Postgres ended one of them: a server tried again by itself, but `sutra migrate` failed.
 - Each server now reports when it last refreshed all database metrics and how many refreshes failed. A failed query leaves the previous values in place. Upgrade the servers before loading the new `SutraDatabaseMetricsStale` alert.
 - The tutorial and expense recipe now return cancellation while waiting for approval. The timer retry example uses one activity attempt per loop, and the deadline example uses replay-safe workflow time.
 - Servers now recheck the payload bucket’s soft-delete retention every hour, so the warning can clear without a restart.
