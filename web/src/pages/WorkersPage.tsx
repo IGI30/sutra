@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Cpu, RefreshCw } from "lucide-react";
-import { ErrorCard } from "@/components/ErrorCard";
+import { ErrorCard, RefreshNotice } from "@/components/ErrorCard";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,7 +27,7 @@ export default function WorkersPage() {
     <PageContainer width="xl">
       <PageHeader title="Workers" description="Worker identities holding active tasks in this namespace. Idle pollers have no task lease and appear here once they pick up work."
         actions={<Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw /> Refresh</Button>} />
-      {query.isError && query.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={query.error} onRetry={() => query.refetch()} />}
+      {query.isError && query.data !== undefined && <RefreshNotice error={query.error} onRetry={() => query.refetch()} />}
       <Card className="overflow-hidden">
         <div className="space-y-3 border-b p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

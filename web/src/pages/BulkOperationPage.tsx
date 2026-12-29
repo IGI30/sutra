@@ -13,7 +13,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Stat } from "@/components/ui/Stat";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { DetailHeader } from "@/components/DetailHeader";
-import { ErrorCard } from "@/components/ErrorCard";
+import { ErrorCard, RefreshNotice } from "@/components/ErrorCard";
 import { RelativeTime } from "@/components/RelativeTime";
 import { SectionCard } from "@/components/SectionCard";
 import { BulkProgress } from "@/feature/bulk/components/BulkProgress";
@@ -64,8 +64,8 @@ export default function BulkOperationPage() {
   const items = useBulkItems(id, { status: status === "all" ? undefined : status, cursor: cursors[page] || undefined, limit: size }, !!running);
 
   if (q.isLoading) return <DetailPageSkeleton cards={2} />;
-  if (!op) {
-    const missing = q.error instanceof ApiError && q.error.status === 404;
+  const missing = q.error instanceof ApiError && q.error.status === 404;
+  if (missing || !op) {
     return (
       <PageContainer width="wide">
         {missing ? (
@@ -88,7 +88,7 @@ export default function BulkOperationPage() {
 
   return (
     <PageContainer width="wide">
-      {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />}
+      {q.isError && q.data !== undefined && <RefreshNotice error={q.error} onRetry={() => q.refetch()} />}
       <DetailHeader
         pid={`Bulk operation ${op.id}`}
         title={
@@ -208,7 +208,11 @@ export default function BulkOperationPage() {
           />
         }
       >
-        {items.isError && items.data && <ErrorCard title="Refresh failed. Showing the last results." error={items.error} onRetry={() => items.refetch()} />}
+        {items.isError && items.data && (
+          <div className="px-5 pt-3">
+            <RefreshNotice error={items.error} onRetry={() => items.refetch()} />
+          </div>
+        )}
         {items.isError && !items.data ? (
           <div className="p-4">
             <ErrorCard title="Items couldn't be loaded" error={items.error} onRetry={() => items.refetch()} />

@@ -1,4 +1,4 @@
-import { ErrorCard } from "@/components/ErrorCard";
+import { RefreshNotice } from "@/components/ErrorCard";
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,11 @@ export function LimitsCard() {
         </span>
       }
     >
-      {status.isError && status.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={status.error} onRetry={() => status.refetch()} />}
+      {status.isError && status.data !== undefined && (
+        <div className="mb-4">
+          <RefreshNotice error={status.error} onRetry={() => status.refetch()} />
+        </div>
+      )}
       {status.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : status.isError && status.data === undefined ? (

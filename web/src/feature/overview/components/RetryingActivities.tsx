@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronRight } from "lucide-react";
-import { ErrorCard } from "@/components/ErrorCard";
+import { ErrorCard, RefreshNotice } from "@/components/ErrorCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Countdown } from "@/components/Countdown";
 import { formatAttempts } from "@/lib/format";
@@ -25,16 +25,29 @@ export function RetryingActivities() {
   const items = q.data ?? [];
   if (items.length === 0) {
     return (
-      <> {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />} <div className="flex items-center gap-3 px-5 py-6 text-sm text-muted-foreground">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-success/12 text-success">
-          <CheckCircle2 className="h-4 w-4" />
-        </span>
-        No activities are waiting to retry.
-      </div></>
+      <>
+        {q.isError && q.data !== undefined && (
+          <div className="px-5 pt-3">
+            <RefreshNotice error={q.error} onRetry={() => q.refetch()} />
+          </div>
+        )}
+        <div className="flex items-center gap-3 px-5 py-6 text-sm text-muted-foreground">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-success/12 text-success">
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+          No activities are waiting to retry.
+        </div>
+      </>
     );
   }
   return (
-    <> {q.isError && q.data !== undefined && <ErrorCard title="Refresh failed. Showing the last results." error={q.error} onRetry={() => q.refetch()} />} <ul className="divide-y">
+    <>
+      {q.isError && q.data !== undefined && (
+        <div className="px-5 pt-3">
+          <RefreshNotice error={q.error} onRetry={() => q.refetch()} />
+        </div>
+      )}
+      <ul className="divide-y">
       {items.map((p) => (
         <li key={`${p.run_id}-${p.seq}`}>
           <Link
@@ -64,6 +77,7 @@ export function RetryingActivities() {
           </Link>
         </li>
       ))}
-    </ul></>
+      </ul>
+    </>
   );
 }
