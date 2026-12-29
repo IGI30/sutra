@@ -233,6 +233,52 @@ func TestMigrationLogDB(t *testing.T) {
 	}
 }
 
+// Two servers start together during an upgrade that builds an index concurrently. The one that
+// waits for the migration lock must not hold up that build, or Postgres ends one of them.
+func TestMigrationWaitDoesNotDeadlockDB(t *testing.T) {
+	db := openTestDB(t, "store")
+	ctx := context.Background()
+	clean := func() {
+		exec(t, db, `DROP TABLE IF EXISTS mig_wait_t`)
+		exec(t, db, `DELETE FROM schema_migrations WHERE version LIKE '9004_%'`)
+	}
+	clean()
+	t.Cleanup(clean)
+	files := fstest.MapFS{
+		"9004_a_table.sql": {Data: []byte("CREATE TABLE mig_wait_t (id int);\nSELECT pg_sleep(1);\n")},
+		"9004_b_index.sql": {Data: []byte(noTransaction + "\nCREATE INDEX CONCURRENTLY IF NOT EXISTS mig_wait_i ON mig_wait_t (id);\n")},
+	}
+	type result struct {
+		applied []string
+		err     error
+	}
+	migrate := func(log *lockedBuffer) <-chan result {
+		done := make(chan result, 1)
+		go func() {
+			applied, err := db.migrateFrom(ctx, files, MigrateOptions{Log: slog.New(slog.NewJSONHandler(log, nil))})
+			done <- result{applied, err}
+		}()
+		return done
+	}
+	var first, second lockedBuffer
+	migrating := migrate(&first)
+	for start := time.Now(); !strings.Contains(first.String(), "migration started"); time.Sleep(10 * time.Millisecond) {
+		if time.Since(start) > 10*time.Second {
+			t.Fatal("the first server did not start to migrate")
+		}
+	}
+	waiting := migrate(&second)
+	if r := <-migrating; r.err != nil || len(r.applied) != 2 {
+		t.Errorf("the server that migrates: applied %q, %v", r.applied, r.err)
+	}
+	if r := <-waiting; r.err != nil || len(r.applied) != 0 {
+		t.Errorf("the server that waits: applied %q, %v", r.applied, r.err)
+	}
+	if n := strings.Count(second.String(), "another server is running migrations"); n != 1 {
+		t.Errorf("want one line about the wait, got %d: %s", n, second.String())
+	}
+}
+
 func migrationLines(t *testing.T, log *lockedBuffer) []string {
 	t.Helper()
 	var lines []string

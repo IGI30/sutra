@@ -41,6 +41,8 @@ type MigrateOptions struct {
 const (
 	DefaultMigrationLockTimeout = 5 * time.Second
 	DefaultMigrationAttempts    = 20
+
+	migrateLockPoll = 500 * time.Millisecond // between two tries for the migration lock
 )
 
 // Migrate applies every migrations/*.sql file not yet applied, in name order,
@@ -123,14 +125,25 @@ func (db *DB) migrateFrom(ctx context.Context, files fs.FS, o MigrateOptions) ([
 
 // takeMigrationLock waits until no other process migrates. It says so first when it has to wait,
 // because that can take as long as the other server's migrations.
+//
+// It asks again and again instead of waiting inside pg_advisory_lock. A waiting query keeps its
+// snapshot, and CREATE INDEX CONCURRENTLY on the other server waits for every older snapshot, so
+// each would wait for the other until Postgres ends one of them as a deadlock.
 func takeMigrationLock(ctx context.Context, conn *pgxpool.Conn, log *slog.Logger) error {
-	var taken bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrateLockID).Scan(&taken); err != nil || taken {
-		return err
+	for waiting := false; ; waiting = true {
+		var taken bool
+		if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrateLockID).Scan(&taken); err != nil || taken {
+			return err
+		}
+		if !waiting {
+			log.Info("another server is running migrations; waiting for it to finish")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(migrateLockPoll):
+		}
 	}
-	log.Info("another server is running migrations; waiting for it to finish")
-	_, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrateLockID)
-	return err
 }
 
 // applyInTransaction runs one migration in a transaction with lock_timeout, retrying
