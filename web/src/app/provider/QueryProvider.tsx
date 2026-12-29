@@ -9,11 +9,14 @@ const networkToastId = "sutra-network-error";
 
 function toastError(error: unknown) {
   // A 401 sends the user to the login page; a toast on top would only repeat it.
-  if (isUnauthorized(error)) return;
+  if (!isUnauthorized(error)) toast.error(getErrorMessage(error));
+}
+
+function toastQueryError(error: unknown) {
   if (error instanceof ApiError && error.status === 0 && error.code === "NETWORK") {
     toast.error(getErrorMessage(error), { id: networkToastId, duration: Infinity });
   } else {
-    toast.error(getErrorMessage(error));
+    toastError(error);
   }
 }
 
@@ -33,7 +36,7 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onSuccess: clearNetworkError,
     onError: (error, query) => {
-      if (!query.meta?.silentError) toastError(error);
+      if (!query.meta?.silentError) toastQueryError(error);
     },
   }),
   mutationCache: new MutationCache({ onError: toastError, onSuccess: clearNetworkError }),

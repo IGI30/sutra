@@ -32,8 +32,7 @@ test("connection errors share one persistent notification until a successful que
   events.length = 0;
   await assert.rejects(query("poll-1", () => Promise.reject(network())));
   await assert.rejects(query("poll-2", () => Promise.reject(network())));
-  await assert.rejects(mutation(() => Promise.reject(network())));
-  assert.equal(events.length, 3);
+  assert.equal(events.length, 2);
   const id = events[0][2].id;
   assert.ok(id);
   for (const event of events) {
@@ -46,6 +45,19 @@ test("connection errors share one persistent notification until a successful que
   await assert.rejects(query("poll-3", () => Promise.reject(network())));
   await mutation(() => Promise.resolve("ok"));
   assert.deepEqual(events.at(-1), ["dismiss", id]);
+});
+
+test("failed actions have independent notifications that background success does not dismiss", async () => {
+  events.length = 0;
+  await assert.rejects(mutation(() => Promise.reject(network())));
+  await assert.rejects(mutation(() => Promise.reject(network())));
+  assert.deepEqual(events, [["error", "offline"], ["error", "offline"]]);
+  await query("background-success", () => Promise.resolve("ok"));
+  assert.equal(events[2][0], "dismiss");
+  assert.ok(events[2][1]);
+  assert.deepEqual(events.slice(0, 2), [["error", "offline"], ["error", "offline"]]);
+  await assert.rejects(mutation(() => Promise.reject(new ApiError(401, {}))));
+  assert.equal(events.length, 3);
 });
 
 test("silent errors and unauthorized errors stay quiet; other errors remain distinct", async () => {

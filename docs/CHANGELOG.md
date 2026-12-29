@@ -2,7 +2,7 @@
 
 ## v0.1.0-beta.6 (unreleased)
 
-- The console now shows one connection error while the server is unreachable and clears it when a request succeeds.
+- The console now shows one connection error for failed background requests and clears it when a request succeeds. Failed actions still show their own errors.
 
 - Each server now reports when it last refreshed all database metrics and how many refreshes failed. A failed query leaves the previous values in place. Upgrade the servers before loading the new `SutraDatabaseMetricsStale` alert.
 - The tutorial and expense recipe now return cancellation while waiting for approval. The timer retry example uses one activity attempt per loop, and the deadline example uses replay-safe workflow time.
