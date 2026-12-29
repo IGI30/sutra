@@ -1,5 +1,6 @@
 // Package metrics defines Sutra's Prometheus metrics. Counters are per replica
-// (sum them); gauges from the database are the same on every replica (use max).
+// (sum them). Database gauges describe shared data (use max), but each
+// replica reports its own refresh time.
 // Reference: docs/reference/metrics.md. Alert rules: deploy/prometheus/sutra-alerts.yml.
 package metrics
 
@@ -103,7 +104,13 @@ var (
 	PollersWaiting = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "sutra_pollers_waiting", Help: "Worker long polls waiting on this replica."}, []string{"ns", "queue", "kind"})
 
-	// From the database (refreshed every 15s by every replica).
+	// Each replica refreshes its own copy of the database gauges.
+	dbMetricsLastSuccess = promauto.NewGauge(prometheus.GaugeOpts{
+		Name: "sutra_db_metrics_last_success_timestamp_seconds", Help: "Unix time of the last complete database metrics refresh on this replica."})
+	dbMetricsRefreshFailures = promauto.NewCounter(prometheus.CounterOpts{
+		Name: "sutra_db_metrics_refresh_failures_total", Help: "Failed database metrics refreshes on this replica."})
+
+	// From the database (refreshed every 15s by default).
 	QueueReady = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "sutra_queue_ready_tasks", Help: "Tasks ready and waiting for a worker."}, []string{"ns", "queue", "kind"})
 	QueueOldest = promauto.NewGaugeVec(prometheus.GaugeOpts{

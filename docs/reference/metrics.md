@@ -9,7 +9,7 @@ Alert rules are in `deploy/prometheus/sutra-alerts.yml`. For what to do when an 
 Use the aggregation that matches the metric:
 
 - **Counters** (values that only go up) are counted **per replica**. To get the total, use `sum` across replicas, for example `sum(rate(sutra_tasks_claimed_total[5m]))`.
-- **Database gauges** (values that come from Postgres) are the **same on every replica**. Use `max`, not `sum`, or you count each value twice.
+- **Database gauges** (values that come from Postgres) describe the same data on every replica. A replica can fall behind if a refresh fails. Use `max` to avoid counting a value more than once.
 
 Connection pool gauges describe only the replica being scraped. Check each replica separately for saturation.
 
@@ -25,6 +25,16 @@ Each replica refreshes the database gauges every `SUTRA_METRICS_INTERVAL` (defau
 | `sutra_http_request_duration_seconds` | histogram | `route` | How long each call takes. Long polls are not counted. |
 | `sutra_workflow_start_duration_seconds` | histogram | `result` | Time to execute a workflow start after authorization and decoding. The histogram count separates new runs (`started`), idempotent replies (`replayed`), reuse conflicts (`already_started`), and requests ending with `canceled` or `error`. |
 | `sutra_workflow_start_transaction_duration_seconds` | histogram | none | Time spent on the workflow start transaction, including pool acquisition and any retries. |
+
+### Database metrics refresh (per replica)
+
+Check each server separately. A failed query leaves the previous values in place,
+so a stale replica can still supply the highest queue depth in a `max` query.
+
+| Name | Type | Labels | Meaning |
+|---|---|---|---|
+| `sutra_db_metrics_last_success_timestamp_seconds` | gauge | none | Unix time in seconds when this replica last refreshed all database gauges. Zero until the first successful refresh. |
+| `sutra_db_metrics_refresh_failures_total` | counter | none | Failed refreshes on this replica, including query timeouts. Shutdown cancellations do not count. |
 
 ### Database connection pools (per replica)
 
@@ -237,6 +247,7 @@ The alerts for namespace limits and payload cleanup (`SutraNamespaceLimitRejecti
 
 | Alert | Severity | Fires when | Means |
 |---|---|---|---|
+| `SutraDatabaseMetricsStale` | warning | A replica's last complete refresh is over 60 s old for 1 min | The database gauges on that replica may be stale. |
 | `SutraQueueHasNoWorkers` | critical | Tasks wait for 5 min and no worker is polling that queue | No worker is running for this queue. |
 | `SutraBacklogOld` | warning | The oldest waiting task is over 5 min old, for 5 min | Workers are too slow or too few. |
 | `SutraRunsBlocked` | critical | Any run is BLOCKED for 2 min | Code no longer matches a run's journal. |
