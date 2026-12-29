@@ -6,6 +6,7 @@
 - The tutorial and expense recipe now return cancellation while waiting for approval. The timer retry example uses one activity attempt per loop, and the deadline example uses replay-safe workflow time.
 - Servers now recheck the payload bucket’s soft-delete retention every hour, so the warning can clear without a restart.
 - The console Overview lists timed-out runs alongside failed runs in Recent failures. Each row shows its status, and the link opens the same search.
+- The restore drill now exits 2 for missing settings, incomplete arguments and connection failures. It also detects active payload cleanup on large metrics pages.
 - The Go SDK worker now logs an error line when an activity panics, with the activity name, workflow ID, run ID, attempt and the stack. Before this, the log said nothing and only the short `Panic` message reached the server. The failure sent to the server stays short and has no stack.
 - Console copy buttons now report blocked clipboard access. If copying a new API key fails, the console selects the key and explains how to copy it manually.
 - Documentation now distinguishes metadata-only viewer keys and scoped custom roles from roles that can read full workflow data. No access rules changed.
