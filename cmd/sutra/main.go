@@ -89,8 +89,11 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer db.Close()
 	applied, err := db.MigrateWith(ctx, store.MigrateOptions{Log: log})
+	if err != nil {
+		return err
+	}
 	log.Info("migrations applied", "count", len(applied), "versions", applied)
-	return err
+	return nil
 }
 
 // warnUnknownSettings logs names only: a misspelled variable may hold a key.
